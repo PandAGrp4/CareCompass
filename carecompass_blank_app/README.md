@@ -1,8 +1,9 @@
 # CareCompass: blank app for Railway
 
-A minimal Flask backend and HTML page, with PostgreSQL connection code already
-included. The homepage runs before a database exists. Your database teammate
-only needs to set the connection variable and fill in the marked SQL query.
+A minimal Flask backend and React frontend, with PostgreSQL connection code
+already included. The homepage runs before a database exists. Your database
+teammate only needs to set the connection variable and fill in the marked SQL
+query.
 
 This source does not create a database, tables, or sample data. It has not been
 merged into your team repository or deployed to your Railway account.
@@ -11,18 +12,21 @@ merged into your team repository or deployed to your Railway account.
 
 | File | Purpose |
 | --- | --- |
-| `app.py` | Receives form input, calls database functions, returns the page. |
+| `app.py` | JSON API for status, connection test, and count; serves the React build. |
 | `database.py` | Reads DATABASE_URL, tests PostgreSQL, runs your team's count query. |
-| `templates/index.html` | Minimal page, connection-test button, input, count result. |
+| `frontend/` | React + Vite app: connection-test button, specialist input, count result. |
 | `requirements.txt` | Flask, PostgreSQL driver, local .env loader, production server. |
-| `Dockerfile` | Builds and runs the app on Railway using its PORT. |
+| `Dockerfile` | Two-stage build: Node builds the React app, then Flask/Gunicorn serves it. |
 | `.env.example` | Empty local configuration template. |
 | `.gitignore`, `.dockerignore` | Exclude local packages and credentials. |
 
 ## Run locally: Windows + Cursor + Git Bash
 
-Extract the ZIP into a new folder. Open the folder containing app.py in Cursor,
-then open a Git Bash terminal there. Use Python 3.12 or later.
+Extract the ZIP into a new folder. Open the folder containing app.py in Cursor.
+Use Python 3.12 or later and Node.js. Run the backend and frontend in two
+terminals.
+
+Terminal 1 — backend:
 
 ```bash
 python -m venv .venv
@@ -31,12 +35,17 @@ python -m pip install -r requirements.txt
 python -m flask --app app run --debug
 ```
 
-Open http://127.0.0.1:5000. You should see CareCompass, a pending database
-connection, and a disabled count button. This is the expected blank state.
-The connection-test button reports a pending connection until DATABASE_URL
-is set. The homepage and /health still work. Stop the server with Ctrl+C.
+Terminal 2 — frontend:
 
-No Node.js or local Docker installation is required for this source.
+```bash
+cd frontend && npm install && npm run dev
+```
+
+Open http://127.0.0.1:5173. You should see CareCompass, a pending database
+connection, and a disabled count button. This is the expected blank state.
+The Vite dev server proxies `/api` requests to Flask on port 5000. The
+connection-test button reports a pending connection until DATABASE_URL is set.
+The homepage and /health still work. Stop each server with Ctrl+C.
 
 ## Your database teammate: two integration changes
 
@@ -102,7 +111,7 @@ of zero is a valid result. Update the label/input later if your chosen metric
 uses a different field.
 
 If your app needs a different calculation, keep the connection helper and
-replace get_record_count plus the corresponding app.py/template result code.
+replace get_record_count plus the corresponding app.py/frontend result code.
 
 ## Put these files in the team GitHub repository
 
@@ -124,7 +133,7 @@ If you choose a subfolder instead, set Railway's source root accordingly.
 Stage the intended source files, inspect, commit, and push:
 
 ```bash
-git add app.py database.py templates/index.html requirements.txt Dockerfile .env.example .gitignore .dockerignore
+git add app.py database.py frontend requirements.txt Dockerfile .env.example .gitignore .dockerignore
 git diff --cached
 git commit -m "Add blank Flask app with PostgreSQL integration point"
 git push -u origin frank-blank-app
@@ -157,10 +166,11 @@ repository is absent, have a permitted organization admin authorize it.
 
 | Request | Behavior |
 | --- | --- |
-| GET / | Loads the page without contacting PostgreSQL. |
+| GET / | Serves the React app (production build) without contacting PostgreSQL. |
 | GET /health | Returns {"status":"ok"}; app health only. |
-| POST / with action=test_database | Runs SELECT 1 when a connection is configured. |
-| POST / with action=count and specialist=<value> | Runs COUNT_SQL with the input as a parameter. |
+| GET /api/status | Returns database_configured and query_configured flags. |
+| POST /api/test-database | Runs SELECT 1 when a connection is configured. |
+| POST /api/count with JSON {"specialist":"<value>"} | Runs COUNT_SQL with the input as a parameter. |
 
 Missing connection settings return HTTP 503 for a database action; a missing
 count query returns 501. Invalid input returns 400. Database failures return
