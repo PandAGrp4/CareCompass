@@ -1,7 +1,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; padding: 48px 20px; background: #f6f7f8; color: #20272e; font: 16px/1.6 system-ui, sans-serif; }
 main { max-width: 620px; margin: auto; padding: 28px; border: 1px solid #e0e3e7; border-radius: 12px; background: white; }
-h1 { margin: 0 0 4px; font-size: 30px; }
+h1 { margin: 0 0 4px; color: red; font-size: 30px; }
 h2 { font-size: 18px; margin: 26px 0 8px; }
 p { margin: 8px 0 16px; }
 .muted { color: #59636e; }
