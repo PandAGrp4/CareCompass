@@ -1,4 +1,4 @@
-"""Minimal web app. The homepage works before PostgreSQL is configured."""
+"""Flask backend for the React app and the fitted clustering demonstration."""
 
 from pathlib import Path
 
@@ -7,6 +7,7 @@ from flask import Flask, jsonify, request, send_from_directory
 import psycopg
 
 import database
+from cluster_model import get_cluster_results
 
 # Local development uses .env; Railway's environment variables take precedence.
 load_dotenv(Path(__file__).with_name(".env"), override=False)
@@ -72,6 +73,11 @@ def api_status():
     )
 
 
+@app.get("/api/clusters")
+def api_clusters():
+    return jsonify(get_cluster_results())
+
+
 @app.post("/api/test-database")
 def api_test_database():
     payload, status_code = run_action("test_database")
@@ -120,3 +126,4 @@ def frontend_files(filename):
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000)
+

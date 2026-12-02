@@ -14,7 +14,8 @@ ENV PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY app.py database.py ./
+COPY app.py database.py cluster_model.py fitted_model.json demo_records.json ./
 COPY --from=frontend /frontend/dist ./frontend/dist
 
 CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:${PORT:-8000} app:app"]
+

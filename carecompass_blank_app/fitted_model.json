@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "model_family": "KMeans",
+  "selected_k": 3,
+  "training_rows": 29,
+  "source": {
+    "repository": "FrankZhao111/Group_Model_V1",
+    "commit": "a237462813df1becad9892e59516f31db5ca8531",
+    "artifact_path": "outputs/model.json",
+    "dataset_path": "CareCompass_EyeRisk_29_Patients.csv",
+    "data_label": "Public-use NHANES 2007–2008"
+  },
+  "preprocessing": {
+    "numeric_features": [
+      "age_years",
+      "diabetes_duration_years",
+      "hba1c_pct",
+      "systolic_bp_mmhg"
+    ],
+    "mean": [
+      62.55172413793103,
+      9.689655172413794,
+      7.065517241379312,
+      128.32183908044829
+    ],
+    "scale": [
+      7.950650404522551,
+      8.867233165933158,
+      1.5045393067530015,
+      17.589286786155863
+    ],
+    "sex_encoding": {
+      "Female": 0,
+      "Male": 1
+    },
+    "sex_indicator_weight": 1,
+    "coordinate_order": [
+      "age_years",
+      "diabetes_duration_years",
+      "hba1c_pct",
+      "systolic_bp_mmhg",
+      "sex_recorded_male"
+    ],
+    "note": "The four continuous fields are standardized with training statistics; the weighted 0/1 category indicator is not standardized."
+  },
+  "centers": [
+    [
+      -0.23709475015931933,
+      0.9747886402860716,
+      2.615074754751228,
+      -0.10673511999697892,
+      0.6666666666666666
+    ],
+    [
+      -0.5531469452591253,
+      -0.6156244952052174,
+      -0.2480556987753654,
+      -0.6393048302818483,
+      0.6153846153846154
+    ],
+    [
+      0.6078611183728151,
+      0.39067327052381623,
+      -0.35542309078261264,
+      0.6639360118196114,
+      0.6923076923076923
+    ]
+  ],
+  "profiles": [
+    {
+      "segment_id": "G1",
+      "raw_cluster_id": 1,
+      "burden_tier": "Lower",
+      "profile_label": "Lower relative risk-factor burden",
+      "information_package": "Standard eye-health information"
+    },
+    {
+      "segment_id": "G2",
+      "raw_cluster_id": 2,
+      "burden_tier": "Middle",
+      "profile_label": "Middle relative risk-factor burden",
+      "information_package": "Standard eye-health information"
+    },
+    {
+      "segment_id": "G3",
+      "raw_cluster_id": 0,
+      "burden_tier": "Higher",
+      "profile_label": "Higher relative risk-factor burden",
+      "information_package": "Enhanced eye-health information"
+    }
+  ],
+  "risk_interpretation": "Exploratory relative risk-factor burden, not a diagnosis, a future disease probability, a measured quality-of-life score, or a decision to withhold eye care."
+}
+

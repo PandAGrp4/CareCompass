@@ -1,0 +1,235 @@
+[
+  {
+    "participant_id": "NHANES_E_42074",
+    "age_years": 77,
+    "sex_recorded": "Male",
+    "diabetes_duration_years": 27,
+    "hba1c_pct": 5.3,
+    "systolic_bp_mmhg": 107.333333333
+  },
+  {
+    "participant_id": "NHANES_E_42900",
+    "age_years": 63,
+    "sex_recorded": "Male",
+    "diabetes_duration_years": 26,
+    "hba1c_pct": 6.4,
+    "systolic_bp_mmhg": 148
+  },
+  {
+    "participant_id": "NHANES_E_43019",
+    "age_years": 60,
+    "sex_recorded": "Male",
+    "diabetes_duration_years": 35,
+    "hba1c_pct": 12.1,
+    "systolic_bp_mmhg": 124.666666667
+  },
+  {
+    "participant_id": "NHANES_E_43520",
+    "age_years": 56,
+    "sex_recorded": "Female",
+    "diabetes_duration_years": 15,
+    "hba1c_pct": 9.5,
+    "systolic_bp_mmhg": 138.666666667
+  },
+  {
+    "participant_id": "NHANES_E_43523",
+    "age_years": 68,
+    "sex_recorded": "Female",
+    "diabetes_duration_years": 3,
+    "hba1c_pct": 6,
+    "systolic_bp_mmhg": 150.666666667
+  },
+  {
+    "participant_id": "NHANES_E_43533",
+    "age_years": 69,
+    "sex_recorded": "Male",
+    "diabetes_duration_years": 17,
+    "hba1c_pct": 6.4,
+    "systolic_bp_mmhg": 149.333333333
+  },
+  {
+    "participant_id": "NHANES_E_43597",
+    "age_years": 65,
+    "sex_recorded": "Male",
+    "diabetes_duration_years": 20,
+    "hba1c_pct": 7.7,
+    "systolic_bp_mmhg": 140
+  },
+  {
+    "participant_id": "NHANES_E_45997",
+    "age_years": 58,
+    "sex_recorded": "Female",
+    "diabetes_duration_years": 1,
+    "hba1c_pct": 6.3,
+    "systolic_bp_mmhg": 112
+  },
+  {
+    "participant_id": "NHANES_E_46470",
+    "age_years": 66,
+    "sex_recorded": "Male",
+    "diabetes_duration_years": 3,
+    "hba1c_pct": 5.9,
+    "systolic_bp_mmhg": 110
+  },
+  {
+    "participant_id": "NHANES_E_46570",
+    "age_years": 61,
+    "sex_recorded": "Male",
+    "diabetes_duration_years": 11,
+    "hba1c_pct": 6.4,
+    "systolic_bp_mmhg": 134
+  },
+  {
+    "participant_id": "NHANES_E_46807",
+    "age_years": 66,
+    "sex_recorded": "Male",
+    "diabetes_duration_years": 5,
+    "hba1c_pct": 11.4,
+    "systolic_bp_mmhg": 116
+  },
+  {
+    "participant_id": "NHANES_E_47069",
+    "age_years": 49,
+    "sex_recorded": "Male",
+    "diabetes_duration_years": 0,
+    "hba1c_pct": 6.7,
+    "systolic_bp_mmhg": 111.333333333
+  },
+  {
+    "participant_id": "NHANES_E_47335",
+    "age_years": 76,
+    "sex_recorded": "Male",
+    "diabetes_duration_years": 5,
+    "hba1c_pct": 7,
+    "systolic_bp_mmhg": 101.333333333
+  },
+  {
+    "participant_id": "NHANES_E_47380",
+    "age_years": 57,
+    "sex_recorded": "Male",
+    "diabetes_duration_years": 1,
+    "hba1c_pct": 7.2,
+    "systolic_bp_mmhg": 124.666666667
+  },
+  {
+    "participant_id": "NHANES_E_47505",
+    "age_years": 78,
+    "sex_recorded": "Male",
+    "diabetes_duration_years": 3,
+    "hba1c_pct": 6.9,
+    "systolic_bp_mmhg": 130.666666667
+  },
+  {
+    "participant_id": "NHANES_E_47567",
+    "age_years": 58,
+    "sex_recorded": "Female",
+    "diabetes_duration_years": 2,
+    "hba1c_pct": 5.9,
+    "systolic_bp_mmhg": 147.333333333
+  },
+  {
+    "participant_id": "NHANES_E_48068",
+    "age_years": 67,
+    "sex_recorded": "Male",
+    "diabetes_duration_years": 4,
+    "hba1c_pct": 7.1,
+    "systolic_bp_mmhg": 115.333333333
+  },
+  {
+    "participant_id": "NHANES_E_48223",
+    "age_years": 56,
+    "sex_recorded": "Male",
+    "diabetes_duration_years": 3,
+    "hba1c_pct": 6.4,
+    "systolic_bp_mmhg": 140
+  },
+  {
+    "participant_id": "NHANES_E_48765",
+    "age_years": 54,
+    "sex_recorded": "Female",
+    "diabetes_duration_years": 0,
+    "hba1c_pct": 7.3,
+    "systolic_bp_mmhg": 122.666666667
+  },
+  {
+    "participant_id": "NHANES_E_49150",
+    "age_years": 61,
+    "sex_recorded": "Female",
+    "diabetes_duration_years": 7,
+    "hba1c_pct": 6.1,
+    "systolic_bp_mmhg": 114
+  },
+  {
+    "participant_id": "NHANES_E_49193",
+    "age_years": 64,
+    "sex_recorded": "Male",
+    "diabetes_duration_years": 6,
+    "hba1c_pct": 5.5,
+    "systolic_bp_mmhg": 145.333333333
+  },
+  {
+    "participant_id": "NHANES_E_49595",
+    "age_years": 46,
+    "sex_recorded": "Male",
+    "diabetes_duration_years": 10,
+    "hba1c_pct": 6.2,
+    "systolic_bp_mmhg": 108.666666667
+  },
+  {
+    "participant_id": "NHANES_E_49664",
+    "age_years": 57,
+    "sex_recorded": "Female",
+    "diabetes_duration_years": 17,
+    "hba1c_pct": 7.8,
+    "systolic_bp_mmhg": 101.333333333
+  },
+  {
+    "participant_id": "NHANES_E_49670",
+    "age_years": 65,
+    "sex_recorded": "Male",
+    "diabetes_duration_years": 15,
+    "hba1c_pct": 7.3,
+    "systolic_bp_mmhg": 126
+  },
+  {
+    "participant_id": "NHANES_E_50679",
+    "age_years": 74,
+    "sex_recorded": "Female",
+    "diabetes_duration_years": 9,
+    "hba1c_pct": 6.5,
+    "systolic_bp_mmhg": 155.333333333
+  },
+  {
+    "participant_id": "NHANES_E_50703",
+    "age_years": 61,
+    "sex_recorded": "Female",
+    "diabetes_duration_years": 14,
+    "hba1c_pct": 6.8,
+    "systolic_bp_mmhg": 138.666666667
+  },
+  {
+    "participant_id": "NHANES_E_50974",
+    "age_years": 71,
+    "sex_recorded": "Female",
+    "diabetes_duration_years": 5,
+    "hba1c_pct": 6.4,
+    "systolic_bp_mmhg": 124.666666667
+  },
+  {
+    "participant_id": "NHANES_E_51576",
+    "age_years": 51,
+    "sex_recorded": "Male",
+    "diabetes_duration_years": 2,
+    "hba1c_pct": 7.1,
+    "systolic_bp_mmhg": 113.333333333
+  },
+  {
+    "participant_id": "NHANES_E_51616",
+    "age_years": 60,
+    "sex_recorded": "Male",
+    "diabetes_duration_years": 15,
+    "hba1c_pct": 7.3,
+    "systolic_bp_mmhg": 170
+  }
+]
+

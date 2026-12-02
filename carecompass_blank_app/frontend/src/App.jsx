@@ -1,127 +1,166 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+
+const formatNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 
 export default function App() {
-  const [databaseConfigured, setDatabaseConfigured] = useState(false);
-  const [queryConfigured, setQueryConfigured] = useState(false);
-  const [specialist, setSpecialist] = useState("");
-  const [message, setMessage] = useState(null);
-  const [result, setResult] = useState(null);
-  const [resultSpecialist, setResultSpecialist] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [results, setResults] = useState(null);
+  const [selectedGroup, setSelectedGroup] = useState("all");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadStatus() {
-      try {
-        const response = await fetch("/api/status");
-        const data = await response.json();
-        if (!cancelled) {
-          setDatabaseConfigured(Boolean(data.database_configured));
-          setQueryConfigured(Boolean(data.query_configured));
-        }
-      } catch {
-        if (!cancelled) {
-          setMessage("Could not reach the backend. Is Flask running on port 5000?");
-        }
+  const loadResults = useCallback(async (signal) => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/clusters", { signal });
+      if (!response.ok) throw new Error("The results could not be loaded.");
+      const data = await response.json();
+      if (!Array.isArray(data.records) || !Array.isArray(data.groups)) {
+        throw new Error("The results could not be read.");
       }
+      setResults(data);
+    } catch (requestError) {
+      if (requestError.name !== "AbortError") {
+        setError("We couldn't load the cluster results. Please try again.");
+      }
+    } finally {
+      if (!signal?.aborted) setLoading(false);
     }
-
-    loadStatus();
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
-  async function testDatabase(event) {
-    event.preventDefault();
-    setBusy(true);
-    setResult(null);
-    setResultSpecialist("");
-    try {
-      const response = await fetch("/api/test-database", { method: "POST" });
-      const data = await response.json();
-      setMessage(data.message || null);
-    } catch {
-      setMessage("Could not reach the backend. Is Flask running on port 5000?");
-    } finally {
-      setBusy(false);
-    }
-  }
+  useEffect(() => {
+    const controller = new AbortController();
+    loadResults(controller.signal);
+    return () => controller.abort();
+  }, [loadResults]);
 
-  async function countRecords(event) {
-    event.preventDefault();
-    setBusy(true);
-    setMessage(null);
-    setResult(null);
-    try {
-      const response = await fetch("/api/count", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ specialist: specialist.trim() }),
-      });
-      const data = await response.json();
-      setMessage(data.message || null);
-      if (data.result != null) {
-        setResult(data.result);
-        setResultSpecialist(data.specialist || specialist.trim());
-      }
-    } catch {
-      setMessage("Could not reach the backend. Is Flask running on port 5000?");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const visibleRecords = (results?.records || []).filter(
+    (record) => selectedGroup === "all" || record.segment_id === selectedGroup,
+  );
 
   return (
     <main>
-      <h1>CareCompass</h1>
-      <p className="muted">Application skeleton. The web app is running.</p>
+      <header className="page-header">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">+</span>
+          CareCompass
+        </div>
+        <span className="version-label">V1 MODEL DEMO</span>
+      </header>
 
-      <h2>Database connection</h2>
-      {databaseConfigured ? (
-        <p>Connection configured. Test it below.</p>
-      ) : (
-        <p>Connection pending.</p>
-      )}
-      <form onSubmit={testDatabase}>
-        <button type="submit" disabled={busy}>
-          Test database connection
-        </button>
-      </form>
-
-      <h2>Backend calculation</h2>
-      {!queryConfigured && (
-        <p className="muted">Your team's count query is pending.</p>
-      )}
-      <form onSubmit={countRecords}>
-        <label htmlFor="specialist">Specialist</label>
-        <input
-          id="specialist"
-          name="specialist"
-          type="text"
-          value={specialist}
-          onChange={(event) => setSpecialist(event.target.value)}
-          placeholder="e.g. Optometrist"
-          maxLength={120}
-          required
-        />
-        <button type="submit" disabled={!databaseConfigured || !queryConfigured || busy}>
-          Count matching records
-        </button>
-      </form>
-
-      {message && (
-        <p className="message" role="status">
-          {message}
+      <section className="intro" aria-labelledby="page-title">
+        <p className="eyebrow">EYE HEALTH</p>
+        <h1 id="page-title">Explore the clusters</h1>
+        <p className="intro-copy">
+          See how 29 study records are grouped by age, recorded sex, diabetes
+          duration, HbA1c, and systolic blood pressure.
         </p>
-      )}
-      {result != null && (
-        <p className="message" role="status">
-          Matching records for {resultSpecialist}:{" "}
-          <strong id="record-count">{result}</strong>
+        <p className="method-note">
+          The fitted model assigns each record to its nearest saved centroid.
         </p>
+      </section>
+
+      {loading && !results && (
+        <p className="notice" role="status">Loading cluster results…</p>
+      )}
+      {error && (
+        <div className="notice error" role="alert">
+          <p>{error}</p>
+          <button type="button" onClick={() => loadResults()} disabled={loading}>
+            Try again
+          </button>
+        </div>
+      )}
+
+      {results && (
+        <>
+          <section className="group-summary" aria-label="Cluster totals">
+            {results.groups.map((group) => (
+              <article className={"summary-card " + group.segment_id.toLowerCase()} key={group.segment_id}>
+                <div className="summary-top">
+                  <span className={"cluster-badge " + group.segment_id.toLowerCase()}>
+                    {group.segment_id}
+                  </span>
+                  <span className="summary-label">{group.relative_burden_tier} relative burden</span>
+                </div>
+                <p className="summary-count">{group.count}<span>records</span></p>
+                <p className="summary-decision">{group.decision}</p>
+              </article>
+            ))}
+          </section>
+
+          <section className="records-panel" aria-labelledby="records-title" aria-busy={loading}>
+            <div className="records-toolbar">
+              <div>
+                <h2 id="records-title">Record assignments</h2>
+                <p className="record-count" role="status">
+                  Showing {visibleRecords.length} of {results.total_records} records
+                </p>
+              </div>
+              <div className="table-controls">
+                <label htmlFor="cluster-filter">Cluster</label>
+                <select id="cluster-filter" value={selectedGroup} onChange={(event) => setSelectedGroup(event.target.value)}>
+                  <option value="all">All clusters</option>
+                  {results.groups.map((group) => (
+                    <option key={group.segment_id} value={group.segment_id}>
+                      {group.segment_id} · {group.relative_burden_tier} ({group.count})
+                    </option>
+                  ))}
+                </select>
+                <button type="button" onClick={() => loadResults()} disabled={loading}>
+                  {loading ? "Refreshing…" : "Refresh"}
+                </button>
+              </div>
+            </div>
+
+            <div className="table-scroll" role="region" aria-label="Study records and their cluster assignments" tabIndex={0}>
+              <table>
+                <caption className="sr-only">Five model inputs and the assigned cluster for each study record.</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Study record</th>
+                    <th scope="col">Age<span>years</span></th>
+                    <th scope="col">Recorded<span>sex</span></th>
+                    <th scope="col">Diabetes<span>years</span></th>
+                    <th scope="col">HbA1c<span>%</span></th>
+                    <th scope="col">Systolic BP<span>mmHg</span></th>
+                    <th scope="col">Cluster</th>
+                    <th scope="col">Eye-health<span>information</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRecords.map((record) => (
+                    <tr key={record.participant_id}>
+                      <th scope="row" className="record-id">{record.participant_id}</th>
+                      <td>{formatNumber.format(record.age_years)}</td>
+                      <td>{record.sex_recorded}</td>
+                      <td>{formatNumber.format(record.diabetes_duration_years)}</td>
+                      <td>{formatNumber.format(record.hba1c_pct)}</td>
+                      <td>{formatNumber.format(record.systolic_bp_mmhg)}</td>
+                      <td>
+                        <span className={"cluster-badge " + record.segment_id.toLowerCase()} title={record.profile_label}>
+                          {record.segment_id} · {record.relative_burden_tier}
+                        </span>
+                      </td>
+                      <td>{record.decision === "Enhanced eye-health information" ? "Enhanced" : "Standard"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <footer className="page-footer">
+            <p>These exploratory groups describe relative risk-factor burden. They do not diagnose eye disease or predict its probability.</p>
+            <p>
+              Public-use NHANES 2007–2008 · {results.total_records} sample records · {results.model.clusters} clusters
+              <span className="footer-separator">/</span>
+              <a href={"https://github.com/" + results.model.source.repository + "/blob/" + results.model.source.commit + "/" + results.model.source.artifact_path} target="_blank" rel="noreferrer">Source model</a>
+            </p>
+          </footer>
+        </>
       )}
     </main>
   );
 }
+
