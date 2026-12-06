@@ -1,0 +1,363 @@
+{
+  "model_type": "KMeans",
+  "specialist": "FOOT",
+  "model_version": "1.1.0",
+  "codebook_version": "1.2.0",
+  "k": 6,
+  "cluster_id_offset": 1,
+  "feature_order": [
+    "age_band_code",
+    "sex__male",
+    "sex__female",
+    "bmi_cat_code",
+    "footjoint30",
+    "walk_quartermile__step_1",
+    "walk_quartermile__step_2",
+    "walk_quartermile__step_3",
+    "walk_quartermile__step_4",
+    "walk_quartermile__does_not_do"
+  ],
+  "scaling_multipliers": [
+    0.3333333333333333,
+    0.7071067811865475,
+    0.7071067811865475,
+    0.3333333333333333,
+    1.0,
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5
+  ],
+  "centroids_scaled": [
+    [
+      0.5162461773700302,
+      0.7071067811865646,
+      1.8318679906315083e-15,
+      0.767775229357798,
+      -4.440892098500626e-15,
+      0.06006307339449202,
+      -7.827072323607354e-15,
+      -6.106226635438361e-15,
+      4.052314039881821e-15,
+      -1.4155343563970746e-15
+    ],
+    [
+      0.49565025878207236,
+      -1.1546319456101628e-14,
+      0.7071067811865719,
+      0.7634621737694083,
+      -4.3021142204224816e-15,
+      0.09117938553023416,
+      0.00016518004624385685,
+      0.00016518004624474503,
+      0.0001651800462513925,
+      0.0003303600924995549
+    ],
+    [
+      0.6348250143430874,
+      -1.1046719095020308e-14,
+      0.7071067811865633,
+      0.8176993689041875,
+      -4.08006961549745e-15,
+      0.4562177280550841,
+      0.45621772805507055,
+      0.3441265060240905,
+      0.24257745266781788,
+      0.08756454388984419
+    ],
+    [
+      0.5572496263079223,
+      -8.548717289613705e-15,
+      0.7071067811865442,
+      0.8382660687593418,
+      0.9999999999999953,
+      0.38161434977578457,
+      0.33542600896861047,
+      0.27040358744394744,
+      0.1973094170403577,
+      0.047533632286995954
+    ],
+    [
+      0.6413316582914573,
+      0.7071067811865422,
+      0.0,
+      0.7899916247906198,
+      -3.608224830031759e-15,
+      0.467336683417091,
+      0.4673366834170821,
+      0.3197236180904482,
+      0.2091708542713544,
+      0.06532663316582851
+    ],
+    [
+      0.5425084175084176,
+      0.7071067811865446,
+      -4.9960036108132044e-15,
+      0.8232323232323233,
+      0.9999999999999956,
+      0.321022727272728,
+      0.26357323232323115,
+      0.2017045454545445,
+      0.12847222222222196,
+      0.032196969696969675
+    ]
+  ],
+  "input_fields": [
+    "age_band",
+    "sex",
+    "bmi_cat",
+    "footjoint30",
+    "walk_quartermile"
+  ],
+  "encoding_fields": {
+    "age_band": {
+      "label": "Age band",
+      "definition": "Age in completed years, grouped.",
+      "encoding": "ordinal",
+      "output_column": "age_band_code",
+      "codes": {
+        "20-39": 0,
+        "40-59": 1,
+        "60-79": 2,
+        "80+": 3
+      },
+      "bands": [
+        {
+          "value": "20-39",
+          "lower_inclusive": 20,
+          "upper_exclusive": 40
+        },
+        {
+          "value": "40-59",
+          "lower_inclusive": 40,
+          "upper_exclusive": 60
+        },
+        {
+          "value": "60-79",
+          "lower_inclusive": 60,
+          "upper_exclusive": 80
+        },
+        {
+          "value": "80+",
+          "lower_inclusive": 80,
+          "upper_exclusive": null
+        }
+      ],
+      "rules": [
+        "Assign actual age to the same interval; do not substitute a midpoint.",
+        "Endocrinologist uses only 20-39=0, 40-59=1, 60-79=2; no 80+ code is configured.",
+        "These are ordered band codes, not ages or clinical risk scores."
+      ],
+      "aliases": {}
+    },
+    "sex": {
+      "label": "Survey-recorded sex",
+      "definition": "Sex recorded in the source survey; not gender identity.",
+      "encoding": "one_hot",
+      "categories": [
+        {
+          "value": "male",
+          "label": "Male",
+          "output_column": "sex__male"
+        },
+        {
+          "value": "female",
+          "label": "Female",
+          "output_column": "sex__female"
+        }
+      ],
+      "rules": [
+        "Another category and Prefer not to answer remain missing; neither is mapped to male/female."
+      ],
+      "aliases": {
+        "m": "male",
+        "f": "female"
+      }
+    },
+    "bmi_cat": {
+      "label": "BMI category",
+      "definition": "Adult BMI from height and weight; not body-fat percentage.",
+      "encoding": "ordinal",
+      "rules": [
+        "BMI = weight_kg / height_m squared.",
+        "Use full precision to assign the category, before rounding for display.",
+        "If currently pregnant, leave BMI unavailable to follow the project intake specification.",
+        "Do not impose an assumed health-risk ranking on BMI categories.",
+        "Height, weight, and BMI must be positive.",
+        "After category assignment, encode underweight=0, healthy=1, overweight=2, obese=3.",
+        "These codes preserve BMI category order, not exact BMI spacing or clinical risk.",
+        "Version 1.1.0 replaces the four BMI one-hot columns with this single ordered code."
+      ],
+      "aliases": {
+        "healthy weight": "healthy",
+        "healthy_weight": "healthy",
+        "normal": "healthy",
+        "normal weight": "healthy",
+        "obesity": "obese"
+      },
+      "bands": [
+        {
+          "value": "underweight",
+          "lower_inclusive": 0,
+          "upper_exclusive": 18.5
+        },
+        {
+          "value": "healthy",
+          "lower_inclusive": 18.5,
+          "upper_exclusive": 25
+        },
+        {
+          "value": "overweight",
+          "lower_inclusive": 25,
+          "upper_exclusive": 30
+        },
+        {
+          "value": "obese",
+          "lower_inclusive": 30,
+          "upper_exclusive": null
+        }
+      ],
+      "output_column": "bmi_cat_code",
+      "codes": {
+        "underweight": 0,
+        "healthy": 1,
+        "overweight": 2,
+        "obese": 3
+      }
+    },
+    "footjoint30": {
+      "label": "Ankle/toe joint symptoms in past 30 days",
+      "definition": "Ankle/toe joint pain, aching or stiffness in past 30 days, based on joint screen and four side/site follow-ups.",
+      "encoding": "binary",
+      "output_column": "footjoint30",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [
+        "A No on the overall joint-symptom screen -> 0.",
+        "If screen is Yes, any Yes for right/left ankle or right/left toes -> 1; all four No -> 0.",
+        "If no positive site and a required site answer is unknown, leave missing. Exclude back/neck-only pain."
+      ],
+      "aliases": {}
+    },
+    "walk_quartermile": {
+      "label": "Quarter-mile walking difficulty",
+      "definition": "Difficulty walking a quarter mile (about three city blocks), by oneself and without special equipment.",
+      "encoding": "ordered_steps",
+      "rules": [
+        "For an ordinary ordered response, set each crossed category-boundary column to 1, later boundaries to 0, and the special-response flag to 0.",
+        "For does_not_do, set every step column to 0.5 and the separate does_not_do flag to 1.",
+        "The 0.5 values are numeric encoding coordinates, not estimated visit dates, probabilities, or walking-ability scores.",
+        "The special response has equal squared Euclidean distance to every individual ordinary level in this field before weighting.",
+        "Larger gaps between ordinary ordered levels change more step columns, increasing distance.",
+        "Not sure is missing: all step columns and the flag remain blank/None.",
+        "Special-response flags are observed answers, not missingness indicators. No source answer is imputed.",
+        "Does not do this activity is separate from cannot do at all and does not establish physical ability.",
+        "Ordinary adjacent-level squared distance is 1; first-to-last is 4; does-not-do-to-any-ordinary-level is 2 before weighting."
+      ],
+      "aliases": {
+        "no difficulty": "none",
+        "not at all difficult": "none",
+        "little difficulty": "little",
+        "only a little difficult": "little",
+        "somewhat difficult": "somewhat",
+        "very difficult": "very",
+        "cannot do at all": "cannot",
+        "can't do at all": "cannot",
+        "do not do this activity": "does_not_do",
+        "does not do this activity": "does_not_do",
+        "does not do": "does_not_do"
+      },
+      "ordered_categories": [
+        {
+          "value": "none",
+          "label": "No difficulty",
+          "rank": 0
+        },
+        {
+          "value": "little",
+          "label": "Only a little difficulty",
+          "rank": 1
+        },
+        {
+          "value": "somewhat",
+          "label": "Somewhat difficult",
+          "rank": 2
+        },
+        {
+          "value": "very",
+          "label": "Very difficult",
+          "rank": 3
+        },
+        {
+          "value": "cannot",
+          "label": "Cannot do at all",
+          "rank": 4
+        }
+      ],
+      "step_columns": [
+        {
+          "output_column": "walk_quartermile__step_1",
+          "minimum_rank": 1,
+          "meaning": "At least a little difficulty"
+        },
+        {
+          "output_column": "walk_quartermile__step_2",
+          "minimum_rank": 2,
+          "meaning": "At least somewhat difficult"
+        },
+        {
+          "output_column": "walk_quartermile__step_3",
+          "minimum_rank": 3,
+          "meaning": "At least very difficult"
+        },
+        {
+          "output_column": "walk_quartermile__step_4",
+          "minimum_rank": 4,
+          "meaning": "Cannot do at all"
+        }
+      ],
+      "special_response": {
+        "value": "does_not_do",
+        "label": "Does not do this activity",
+        "output_column": "walk_quartermile__does_not_do",
+        "step_fill_value": 0.5
+      }
+    }
+  },
+  "missing_policy": {
+    "output": "empty CSV cells / Python None; never silently mapped to No or category zero",
+    "accepted_labels": [
+      "",
+      "not sure",
+      "not_sure",
+      "don't know",
+      "do not know",
+      "unknown",
+      "refused",
+      "prefer not to answer",
+      "prefer_not_to_answer",
+      "n/a",
+      "na",
+      "nan"
+    ],
+    "sex_extra_missing": [
+      "another category",
+      "another_category"
+    ],
+    "imputation": "None at this coding stage. Save training-derived imputation separately if introduced later."
+  },
+  "binary_input_codes": {
+    "0": 0,
+    "0.0": 0,
+    "no": 0,
+    "false": 0,
+    "1": 1,
+    "1.0": 1,
+    "yes": 1,
+    "true": 1
+  },
+  "source_codebook_sha256": "a0289e0214afcca75394551a5cf415109db4b90e627c401ea756d1316c48e227"
+}

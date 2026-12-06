@@ -1,0 +1,297 @@
+{
+  "model_type": "KMeans",
+  "specialist": "RD",
+  "model_version": "1.1.0",
+  "codebook_version": "1.2.0",
+  "k": 7,
+  "cluster_id_offset": 1,
+  "feature_order": [
+    "age_band_code",
+    "sex__male",
+    "sex__female",
+    "bmi_cat_code",
+    "exercise30",
+    "fruit_daily",
+    "veg_daily"
+  ],
+  "scaling_multipliers": [
+    0.3333333333333333,
+    0.7071067811865475,
+    0.7071067811865475,
+    0.3333333333333333,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "centroids_scaled": [
+    [
+      0.5920981222186045,
+      0.7071067811865586,
+      1.1823875212257917e-14,
+      0.7654401389341156,
+      1.0000000000000187,
+      1.0000000000000357,
+      0.8557473135786328
+    ],
+    [
+      0.5946340040828233,
+      0.326230075193094,
+      0.3808767059934538,
+      0.8217167298532132,
+      -5.329070518200751e-15,
+      0.37853601633128425,
+      1.0547118733938987e-14
+    ],
+    [
+      0.5911851466250221,
+      -3.9690473130349346e-14,
+      0.7071067811865159,
+      0.7784718607206893,
+      1.0000000000000058,
+      1.0000000000000333,
+      0.8912024986985883
+    ],
+    [
+      0.5477712031558171,
+      0.7071067811865673,
+      3.608224830031759e-15,
+      0.8040236686390532,
+      0.9999999999999891,
+      3.4861002973229915e-14,
+      0.7121893491124208
+    ],
+    [
+      0.6122269203664542,
+      0.7071067811865668,
+      -3.3306690738754696e-15,
+      0.8204721634954196,
+      1.5210055437364645e-14,
+      0.5544397463002119,
+      0.9999999999999936
+    ],
+    [
+      0.539113938176541,
+      8.548717289613705e-15,
+      0.7071067811865283,
+      0.8202209574824241,
+      0.9999999999999905,
+      1.9206858326015208e-14,
+      0.7412119183126856
+    ],
+    [
+      0.6141566897710545,
+      -2.992051051364797e-14,
+      0.7071067811865187,
+      0.8385493243716315,
+      5.5844218138645374e-14,
+      0.6164671287544632,
+      0.9999999999999974
+    ]
+  ],
+  "input_fields": [
+    "age_band",
+    "sex",
+    "bmi_cat",
+    "exercise30",
+    "fruit_daily",
+    "veg_daily"
+  ],
+  "encoding_fields": {
+    "age_band": {
+      "label": "Age band",
+      "definition": "Age in completed years, grouped.",
+      "encoding": "ordinal",
+      "output_column": "age_band_code",
+      "codes": {
+        "20-39": 0,
+        "40-59": 1,
+        "60-79": 2,
+        "80+": 3
+      },
+      "bands": [
+        {
+          "value": "20-39",
+          "lower_inclusive": 20,
+          "upper_exclusive": 40
+        },
+        {
+          "value": "40-59",
+          "lower_inclusive": 40,
+          "upper_exclusive": 60
+        },
+        {
+          "value": "60-79",
+          "lower_inclusive": 60,
+          "upper_exclusive": 80
+        },
+        {
+          "value": "80+",
+          "lower_inclusive": 80,
+          "upper_exclusive": null
+        }
+      ],
+      "rules": [
+        "Assign actual age to the same interval; do not substitute a midpoint.",
+        "Endocrinologist uses only 20-39=0, 40-59=1, 60-79=2; no 80+ code is configured.",
+        "These are ordered band codes, not ages or clinical risk scores."
+      ],
+      "aliases": {}
+    },
+    "sex": {
+      "label": "Survey-recorded sex",
+      "definition": "Sex recorded in the source survey; not gender identity.",
+      "encoding": "one_hot",
+      "categories": [
+        {
+          "value": "male",
+          "label": "Male",
+          "output_column": "sex__male"
+        },
+        {
+          "value": "female",
+          "label": "Female",
+          "output_column": "sex__female"
+        }
+      ],
+      "rules": [
+        "Another category and Prefer not to answer remain missing; neither is mapped to male/female."
+      ],
+      "aliases": {
+        "m": "male",
+        "f": "female"
+      }
+    },
+    "bmi_cat": {
+      "label": "BMI category",
+      "definition": "Adult BMI from height and weight; not body-fat percentage.",
+      "encoding": "ordinal",
+      "rules": [
+        "BMI = weight_kg / height_m squared.",
+        "Use full precision to assign the category, before rounding for display.",
+        "If currently pregnant, leave BMI unavailable to follow the project intake specification.",
+        "Do not impose an assumed health-risk ranking on BMI categories.",
+        "Height, weight, and BMI must be positive.",
+        "After category assignment, encode underweight=0, healthy=1, overweight=2, obese=3.",
+        "These codes preserve BMI category order, not exact BMI spacing or clinical risk.",
+        "Version 1.1.0 replaces the four BMI one-hot columns with this single ordered code."
+      ],
+      "aliases": {
+        "healthy weight": "healthy",
+        "healthy_weight": "healthy",
+        "normal": "healthy",
+        "normal weight": "healthy",
+        "obesity": "obese"
+      },
+      "bands": [
+        {
+          "value": "underweight",
+          "lower_inclusive": 0,
+          "upper_exclusive": 18.5
+        },
+        {
+          "value": "healthy",
+          "lower_inclusive": 18.5,
+          "upper_exclusive": 25
+        },
+        {
+          "value": "overweight",
+          "lower_inclusive": 25,
+          "upper_exclusive": 30
+        },
+        {
+          "value": "obese",
+          "lower_inclusive": 30,
+          "upper_exclusive": null
+        }
+      ],
+      "output_column": "bmi_cat_code",
+      "codes": {
+        "underweight": 0,
+        "healthy": 1,
+        "overweight": 2,
+        "obese": 3
+      }
+    },
+    "exercise30": {
+      "label": "Leisure exercise in past 30 days",
+      "definition": "Any leisure physical activity/exercise in the past 30 days, excluding regular job activity.",
+      "encoding": "binary",
+      "output_column": "exercise30",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [
+        "1 means exercise reported; preserve this direction rather than reversing it into a risk score."
+      ],
+      "aliases": {}
+    },
+    "fruit_daily": {
+      "label": "Fruit/100% juice at least daily",
+      "definition": "Average fruit plus 100% fruit-juice consumption frequency is at least once per day.",
+      "encoding": "binary",
+      "output_column": "fruit_daily",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [
+        "Collect fruit excluding juice and 100% fruit juice separately, over the past 30 days.",
+        "Convert times per week /7 and times per month /30 to daily frequency; sum fruit and juice.",
+        "At least 1 time/day -> 1; below 1 -> 0. This is frequency, not serving size or dietary adequacy.",
+        "Do not treat an unknown component as zero."
+      ],
+      "aliases": {}
+    },
+    "veg_daily": {
+      "label": "Vegetables at least daily",
+      "definition": "Average combined vegetable consumption frequency is at least once per day.",
+      "encoding": "binary",
+      "output_column": "veg_daily",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [
+        "Collect leafy salads, fried potatoes, other potatoes/sweet potatoes, and other vegetables separately for the past 30 days.",
+        "Convert weekly /7 and monthly /30 to daily frequency, then sum the four groups.",
+        "At least 1 time/day -> 1; below 1 -> 0. This is frequency, not serving size or dietary adequacy.",
+        "Do not treat an unknown component as zero."
+      ],
+      "aliases": {}
+    }
+  },
+  "missing_policy": {
+    "output": "empty CSV cells / Python None; never silently mapped to No or category zero",
+    "accepted_labels": [
+      "",
+      "not sure",
+      "not_sure",
+      "don't know",
+      "do not know",
+      "unknown",
+      "refused",
+      "prefer not to answer",
+      "prefer_not_to_answer",
+      "n/a",
+      "na",
+      "nan"
+    ],
+    "sex_extra_missing": [
+      "another category",
+      "another_category"
+    ],
+    "imputation": "None at this coding stage. Save training-derived imputation separately if introduced later."
+  },
+  "binary_input_codes": {
+    "0": 0,
+    "0.0": 0,
+    "no": 0,
+    "false": 0,
+    "1": 1,
+    "1.0": 1,
+    "yes": 1,
+    "true": 1
+  },
+  "source_codebook_sha256": "a0289e0214afcca75394551a5cf415109db4b90e627c401ea756d1316c48e227"
+}

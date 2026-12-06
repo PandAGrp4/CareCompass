@@ -1,0 +1,275 @@
+{
+  "model_type": "KMeans",
+  "specialist": "EXER",
+  "model_version": "1.1.0",
+  "codebook_version": "1.2.0",
+  "k": 8,
+  "cluster_id_offset": 1,
+  "feature_order": [
+    "age_band_code",
+    "sex__male",
+    "sex__female",
+    "bmi_cat_code",
+    "exercise30",
+    "walking_serious"
+  ],
+  "scaling_multipliers": [
+    0.3333333333333333,
+    0.7071067811865475,
+    0.7071067811865475,
+    0.3333333333333333,
+    1.0,
+    1.0
+  ],
+  "centroids_scaled": [
+    [
+      0.5717998475292747,
+      0.7071067811863287,
+      3.325117958752344e-14,
+      0.7699886802042093,
+      0.9999999999999478,
+      -3.680389326632394e-14
+    ],
+    [
+      0.6401159858799764,
+      1.6708856520608606e-14,
+      0.7071067811865126,
+      0.8476550680786592,
+      1.438849039914203e-13,
+      1.0000000000000926
+    ],
+    [
+      0.5633703091810189,
+      1.5581980150614072e-13,
+      0.7071067811863683,
+      0.7588230666351881,
+      1.0000000000001381,
+      1.0258460747536446e-13
+    ],
+    [
+      0.5887757140004002,
+      0.7071067811865906,
+      -5.601075159233915e-14,
+      0.7972172292124359,
+      8.359979375427429e-14,
+      -5.240252676230739e-14
+    ],
+    [
+      0.5821227968235515,
+      -4.418687638008123e-14,
+      0.7071067811865773,
+      0.8001484924785336,
+      9.114931032172535e-14,
+      -5.5566662382489085e-14
+    ],
+    [
+      0.63124114361924,
+      0.7071067811865885,
+      -4.912736883966318e-14,
+      0.804117696090689,
+      0.9999999999999891,
+      1.0000000000000078
+    ],
+    [
+      0.6360914438691051,
+      0.7071067811865902,
+      -5.440092820663267e-14,
+      0.8289830568177813,
+      6.916689443414725e-14,
+      1.0000000000000526
+    ],
+    [
+      0.6304947650905257,
+      -4.007905118896815e-14,
+      0.7071067811865763,
+      0.8256038099557784,
+      0.9999999999999786,
+      1.0000000000000346
+    ]
+  ],
+  "input_fields": [
+    "age_band",
+    "sex",
+    "bmi_cat",
+    "exercise30",
+    "walking_serious"
+  ],
+  "encoding_fields": {
+    "age_band": {
+      "label": "Age band",
+      "definition": "Age in completed years, grouped.",
+      "encoding": "ordinal",
+      "output_column": "age_band_code",
+      "codes": {
+        "20-39": 0,
+        "40-59": 1,
+        "60-79": 2,
+        "80+": 3
+      },
+      "bands": [
+        {
+          "value": "20-39",
+          "lower_inclusive": 20,
+          "upper_exclusive": 40
+        },
+        {
+          "value": "40-59",
+          "lower_inclusive": 40,
+          "upper_exclusive": 60
+        },
+        {
+          "value": "60-79",
+          "lower_inclusive": 60,
+          "upper_exclusive": 80
+        },
+        {
+          "value": "80+",
+          "lower_inclusive": 80,
+          "upper_exclusive": null
+        }
+      ],
+      "rules": [
+        "Assign actual age to the same interval; do not substitute a midpoint.",
+        "Endocrinologist uses only 20-39=0, 40-59=1, 60-79=2; no 80+ code is configured.",
+        "These are ordered band codes, not ages or clinical risk scores."
+      ],
+      "aliases": {}
+    },
+    "sex": {
+      "label": "Survey-recorded sex",
+      "definition": "Sex recorded in the source survey; not gender identity.",
+      "encoding": "one_hot",
+      "categories": [
+        {
+          "value": "male",
+          "label": "Male",
+          "output_column": "sex__male"
+        },
+        {
+          "value": "female",
+          "label": "Female",
+          "output_column": "sex__female"
+        }
+      ],
+      "rules": [
+        "Another category and Prefer not to answer remain missing; neither is mapped to male/female."
+      ],
+      "aliases": {
+        "m": "male",
+        "f": "female"
+      }
+    },
+    "bmi_cat": {
+      "label": "BMI category",
+      "definition": "Adult BMI from height and weight; not body-fat percentage.",
+      "encoding": "ordinal",
+      "rules": [
+        "BMI = weight_kg / height_m squared.",
+        "Use full precision to assign the category, before rounding for display.",
+        "If currently pregnant, leave BMI unavailable to follow the project intake specification.",
+        "Do not impose an assumed health-risk ranking on BMI categories.",
+        "Height, weight, and BMI must be positive.",
+        "After category assignment, encode underweight=0, healthy=1, overweight=2, obese=3.",
+        "These codes preserve BMI category order, not exact BMI spacing or clinical risk.",
+        "Version 1.1.0 replaces the four BMI one-hot columns with this single ordered code."
+      ],
+      "aliases": {
+        "healthy weight": "healthy",
+        "healthy_weight": "healthy",
+        "normal": "healthy",
+        "normal weight": "healthy",
+        "obesity": "obese"
+      },
+      "bands": [
+        {
+          "value": "underweight",
+          "lower_inclusive": 0,
+          "upper_exclusive": 18.5
+        },
+        {
+          "value": "healthy",
+          "lower_inclusive": 18.5,
+          "upper_exclusive": 25
+        },
+        {
+          "value": "overweight",
+          "lower_inclusive": 25,
+          "upper_exclusive": 30
+        },
+        {
+          "value": "obese",
+          "lower_inclusive": 30,
+          "upper_exclusive": null
+        }
+      ],
+      "output_column": "bmi_cat_code",
+      "codes": {
+        "underweight": 0,
+        "healthy": 1,
+        "overweight": 2,
+        "obese": 3
+      }
+    },
+    "exercise30": {
+      "label": "Leisure exercise in past 30 days",
+      "definition": "Any leisure physical activity/exercise in the past 30 days, excluding regular job activity.",
+      "encoding": "binary",
+      "output_column": "exercise30",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [
+        "1 means exercise reported; preserve this direction rather than reversing it into a risk score."
+      ],
+      "aliases": {}
+    },
+    "walking_serious": {
+      "label": "Serious walking/stair-climbing difficulty",
+      "definition": "Serious difficulty walking or climbing stairs.",
+      "encoding": "binary",
+      "output_column": "walking_serious",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [
+        "Keep this binary question separate from the NHIS quarter-mile difficulty scale."
+      ],
+      "aliases": {}
+    }
+  },
+  "missing_policy": {
+    "output": "empty CSV cells / Python None; never silently mapped to No or category zero",
+    "accepted_labels": [
+      "",
+      "not sure",
+      "not_sure",
+      "don't know",
+      "do not know",
+      "unknown",
+      "refused",
+      "prefer not to answer",
+      "prefer_not_to_answer",
+      "n/a",
+      "na",
+      "nan"
+    ],
+    "sex_extra_missing": [
+      "another category",
+      "another_category"
+    ],
+    "imputation": "None at this coding stage. Save training-derived imputation separately if introduced later."
+  },
+  "binary_input_codes": {
+    "0": 0,
+    "0.0": 0,
+    "no": 0,
+    "false": 0,
+    "1": 1,
+    "1.0": 1,
+    "yes": 1,
+    "true": 1
+  },
+  "source_codebook_sha256": "a0289e0214afcca75394551a5cf415109db4b90e627c401ea756d1316c48e227"
+}

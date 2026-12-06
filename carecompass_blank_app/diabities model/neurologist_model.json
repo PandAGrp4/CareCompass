@@ -1,0 +1,200 @@
+{
+  "model_type": "KMeans",
+  "specialist": "NEURO",
+  "model_version": "1.1.0",
+  "codebook_version": "1.2.0",
+  "k": 6,
+  "cluster_id_offset": 1,
+  "feature_order": [
+    "age_band_code",
+    "sex__male",
+    "sex__female",
+    "balance12",
+    "stroke_dx"
+  ],
+  "scaling_multipliers": [
+    0.3333333333333333,
+    0.7071067811865475,
+    0.7071067811865475,
+    1.0,
+    1.0
+  ],
+  "centroids_scaled": [
+    [
+      0.5670995670995671,
+      5.384581669432009e-15,
+      0.7071067811865543,
+      1.0000000000000036,
+      1.9567680809018384e-15
+    ],
+    [
+      0.5444004109790108,
+      0.7071067811865441,
+      8.881784197001252e-15,
+      3.608224830031759e-15,
+      2.345346139520643e-15
+    ],
+    [
+      0.6429780033840944,
+      0.31048089630779874,
+      0.3966258848787486,
+      1.0000000000000027,
+      0.9999999999999944
+    ],
+    [
+      0.5457762052189296,
+      -5.6066262743570405e-15,
+      0.7071067811865608,
+      3.552713678800501e-15,
+      2.3314683517128287e-15
+    ],
+    [
+      0.5919732441471571,
+      0.7071067811865533,
+      -1.1102230246251565e-15,
+      1.0000000000000033,
+      1.6514567491299204e-15
+    ],
+    [
+      0.6460573476702506,
+      0.35355339059327373,
+      0.35355339059327373,
+      1.27675647831893e-15,
+      0.9999999999999958
+    ]
+  ],
+  "input_fields": [
+    "age_band",
+    "sex",
+    "balance12",
+    "stroke_dx"
+  ],
+  "encoding_fields": {
+    "age_band": {
+      "label": "Age band",
+      "definition": "Age in completed years, grouped.",
+      "encoding": "ordinal",
+      "output_column": "age_band_code",
+      "codes": {
+        "20-39": 0,
+        "40-59": 1,
+        "60-79": 2,
+        "80+": 3
+      },
+      "bands": [
+        {
+          "value": "20-39",
+          "lower_inclusive": 20,
+          "upper_exclusive": 40
+        },
+        {
+          "value": "40-59",
+          "lower_inclusive": 40,
+          "upper_exclusive": 60
+        },
+        {
+          "value": "60-79",
+          "lower_inclusive": 60,
+          "upper_exclusive": 80
+        },
+        {
+          "value": "80+",
+          "lower_inclusive": 80,
+          "upper_exclusive": null
+        }
+      ],
+      "rules": [
+        "Assign actual age to the same interval; do not substitute a midpoint.",
+        "Endocrinologist uses only 20-39=0, 40-59=1, 60-79=2; no 80+ code is configured.",
+        "These are ordered band codes, not ages or clinical risk scores."
+      ],
+      "aliases": {}
+    },
+    "sex": {
+      "label": "Survey-recorded sex",
+      "definition": "Sex recorded in the source survey; not gender identity.",
+      "encoding": "one_hot",
+      "categories": [
+        {
+          "value": "male",
+          "label": "Male",
+          "output_column": "sex__male"
+        },
+        {
+          "value": "female",
+          "label": "Female",
+          "output_column": "sex__female"
+        }
+      ],
+      "rules": [
+        "Another category and Prefer not to answer remain missing; neither is mapped to male/female."
+      ],
+      "aliases": {
+        "m": "male",
+        "f": "female"
+      }
+    },
+    "balance12": {
+      "label": "Past-year dizziness/balance symptoms",
+      "definition": "Any selected dizziness/balance symptom-family response in the past 12 months.",
+      "encoding": "binary",
+      "output_column": "balance12",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [
+        "For the prototype user form, use four symptom screens: vertigo, blurred vision with head movement, unsteadiness, and light-headedness/faintness.",
+        "Exclude episodes due to alcohol, recreational drugs, or medication.",
+        "Any Yes -> 1; all No -> 0; otherwise missing.",
+        "Retain every supplied record, including B_relative_judgment rows; do not change their values."
+      ],
+      "aliases": {}
+    },
+    "stroke_dx": {
+      "label": "Ever reported stroke diagnosis",
+      "definition": "Ever told by a health professional that the person had a stroke.",
+      "encoding": "binary",
+      "output_column": "stroke_dx",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [],
+      "aliases": {}
+    }
+  },
+  "missing_policy": {
+    "output": "empty CSV cells / Python None; never silently mapped to No or category zero",
+    "accepted_labels": [
+      "",
+      "not sure",
+      "not_sure",
+      "don't know",
+      "do not know",
+      "unknown",
+      "refused",
+      "prefer not to answer",
+      "prefer_not_to_answer",
+      "n/a",
+      "na",
+      "nan"
+    ],
+    "sex_extra_missing": [
+      "another category",
+      "another_category"
+    ],
+    "imputation": "None at this coding stage. Save training-derived imputation separately if introduced later."
+  },
+  "binary_input_codes": {
+    "0": 0,
+    "0.0": 0,
+    "no": 0,
+    "false": 0,
+    "1": 1,
+    "1.0": 1,
+    "yes": 1,
+    "true": 1
+  },
+  "source_codebook_sha256": "a0289e0214afcca75394551a5cf415109db4b90e627c401ea756d1316c48e227"
+}

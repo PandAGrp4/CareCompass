@@ -1,0 +1,101 @@
+{
+  "schema_version": "1.0.0",
+  "model_type": "KMeans",
+  "distance_metric": "euclidean",
+  "complete_inputs_required": true,
+  "codebook": "master_codebook.json",
+  "codebook_version": "1.2.0",
+  "source_codebook_sha256": "a0289e0214afcca75394551a5cf415109db4b90e627c401ea756d1316c48e227",
+  "source_repository": "https://github.com/FrankZhao111/App-Model-Train",
+  "source_commit": "bb3c4d485141bf4e642ef48efa96c5aa891f741c",
+  "models": [
+    {
+      "specialist": "PCP",
+      "name": "Primary Care Doctor",
+      "file": "primary_care_doctor_model.json",
+      "k": 4,
+      "model_version": "1.0.0",
+      "sha256": "bc662e6dbbb976d303f9d89ddb8733dd9ec8f3a4439b80b5931fda984fdb50f2"
+    },
+    {
+      "specialist": "ENDO",
+      "name": "Endocrinologist",
+      "file": "endocrinologist_model.json",
+      "k": 4,
+      "model_version": "1.0.0",
+      "sha256": "8e53bd9cd814081ef6fc3e6d437c1dbd529b9122e8d9223eca570c692e6c1ad3"
+    },
+    {
+      "specialist": "RD",
+      "name": "Registered Dietitian",
+      "file": "registered_dietitian_model.json",
+      "k": 7,
+      "model_version": "1.1.0",
+      "sha256": "46fa290a36152dda1e90cc98fe8982dded1e44751b122d91862619e2ee4996e9"
+    },
+    {
+      "specialist": "EYE",
+      "name": "Optometrist",
+      "file": "optometrist_model.json",
+      "k": 7,
+      "model_version": "1.1.0",
+      "sha256": "fc33d6b479f810f4467993186c39a0a4a9fa01ed8032a9b32a4451ac9dba368b"
+    },
+    {
+      "specialist": "FOOT",
+      "name": "Podiatrist",
+      "file": "podiatrist_model.json",
+      "k": 6,
+      "model_version": "1.1.0",
+      "sha256": "ca0afa27494682557a6f5d7c7dc1e81d3c4516deb55ca6137d0a72a38afabb56"
+    },
+    {
+      "specialist": "HEAR",
+      "name": "Audiologist",
+      "file": "audiologist_model.json",
+      "k": 4,
+      "model_version": "1.0.0",
+      "sha256": "1245055b9684fce03e3ffe609b1f7c6a283609613ccb75d53b9edf9af2eaba3e"
+    },
+    {
+      "specialist": "DENT",
+      "name": "Dentist",
+      "file": "dentist_model.json",
+      "k": 4,
+      "model_version": "1.0.0",
+      "sha256": "830bea02d4827613ce8a7e190ca384d54fa22f8e29702785528b696662440ac6"
+    },
+    {
+      "specialist": "NEURO",
+      "name": "Neurologist",
+      "file": "neurologist_model.json",
+      "k": 6,
+      "model_version": "1.1.0",
+      "sha256": "2b9c19003957f45187f837c200b8f0f1c3b3cc2ea1200046cd0129515ecad5fd"
+    },
+    {
+      "specialist": "RENAL",
+      "name": "Nephrologist",
+      "file": "nephrologist_model.json",
+      "k": 6,
+      "model_version": "1.1.0",
+      "sha256": "7cb72b9ef0be9fb686e69e29b13dbaf73a8c551c233fd414508d490f82047b77"
+    },
+    {
+      "specialist": "DERM",
+      "name": "Dermatologist",
+      "file": "dermatologist_model.json",
+      "k": 4,
+      "model_version": "1.0.0",
+      "sha256": "22510539c337d11a19a885b1170a895286d53acb7045a10b0b85fd16c95c0bca"
+    },
+    {
+      "specialist": "EXER",
+      "name": "Physical Trainer",
+      "file": "physical_trainer_model.json",
+      "k": 8,
+      "model_version": "1.1.0",
+      "sha256": "d9422c83df2f473ba156f49b883419293ed4cf6dd6193504feafd78b6b4052ee"
+    }
+  ]
+}

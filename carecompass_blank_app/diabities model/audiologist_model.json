@@ -1,0 +1,281 @@
+{
+  "model_type": "KMeans",
+  "specialist": "HEAR",
+  "model_version": "1.0.0",
+  "codebook_version": "1.2.0",
+  "k": 4,
+  "cluster_id_offset": 1,
+  "feature_order": [
+    "age_band_code",
+    "sex__male",
+    "sex__female",
+    "bmi_cat_code",
+    "smoking__never",
+    "smoking__former",
+    "smoking__current",
+    "hearing_any"
+  ],
+  "scaling_multipliers": [
+    0.3333333333333333,
+    0.7071067811865475,
+    0.7071067811865475,
+    0.3333333333333333,
+    0.7071067811865475,
+    0.7071067811865475,
+    0.7071067811865475,
+    1.0
+  ],
+  "centroids_scaled": [
+    [
+      0.5112131649445081,
+      0.7071067811865202,
+      -2.1371793224034263e-14,
+      0.7840796019900499,
+      0.3276559091697929,
+      0.261085580745803,
+      0.11836529127095148,
+      -2.1815882433884326e-14
+    ],
+    [
+      0.646884272997033,
+      9.2148511043888e-15,
+      0.7071067811865526,
+      0.7876689746125949,
+      0.3997146641425442,
+      0.20527778464713206,
+      0.10211433239687052,
+      0.9999999999999782
+    ],
+    [
+      0.6382098046824477,
+      0.707106781186559,
+      1.0380585280245214e-14,
+      0.7848919932738327,
+      0.2538120964678147,
+      0.3503978888534037,
+      0.10289679586533013,
+      0.9999999999999745
+    ],
+    [
+      0.526992133549511,
+      1.0769163338864018e-14,
+      0.7071067811865743,
+      0.7974539122080101,
+      0.4304294385929299,
+      0.1752799371127194,
+      0.10139740548090302,
+      -2.5479618415147343e-14
+    ]
+  ],
+  "input_fields": [
+    "age_band",
+    "sex",
+    "bmi_cat",
+    "smoking",
+    "hearing_any"
+  ],
+  "encoding_fields": {
+    "age_band": {
+      "label": "Age band",
+      "definition": "Age in completed years, grouped.",
+      "encoding": "ordinal",
+      "output_column": "age_band_code",
+      "codes": {
+        "20-39": 0,
+        "40-59": 1,
+        "60-79": 2,
+        "80+": 3
+      },
+      "bands": [
+        {
+          "value": "20-39",
+          "lower_inclusive": 20,
+          "upper_exclusive": 40
+        },
+        {
+          "value": "40-59",
+          "lower_inclusive": 40,
+          "upper_exclusive": 60
+        },
+        {
+          "value": "60-79",
+          "lower_inclusive": 60,
+          "upper_exclusive": 80
+        },
+        {
+          "value": "80+",
+          "lower_inclusive": 80,
+          "upper_exclusive": null
+        }
+      ],
+      "rules": [
+        "Assign actual age to the same interval; do not substitute a midpoint.",
+        "Endocrinologist uses only 20-39=0, 40-59=1, 60-79=2; no 80+ code is configured.",
+        "These are ordered band codes, not ages or clinical risk scores."
+      ],
+      "aliases": {}
+    },
+    "sex": {
+      "label": "Survey-recorded sex",
+      "definition": "Sex recorded in the source survey; not gender identity.",
+      "encoding": "one_hot",
+      "categories": [
+        {
+          "value": "male",
+          "label": "Male",
+          "output_column": "sex__male"
+        },
+        {
+          "value": "female",
+          "label": "Female",
+          "output_column": "sex__female"
+        }
+      ],
+      "rules": [
+        "Another category and Prefer not to answer remain missing; neither is mapped to male/female."
+      ],
+      "aliases": {
+        "m": "male",
+        "f": "female"
+      }
+    },
+    "bmi_cat": {
+      "label": "BMI category",
+      "definition": "Adult BMI from height and weight; not body-fat percentage.",
+      "encoding": "ordinal",
+      "rules": [
+        "BMI = weight_kg / height_m squared.",
+        "Use full precision to assign the category, before rounding for display.",
+        "If currently pregnant, leave BMI unavailable to follow the project intake specification.",
+        "Do not impose an assumed health-risk ranking on BMI categories.",
+        "Height, weight, and BMI must be positive.",
+        "After category assignment, encode underweight=0, healthy=1, overweight=2, obese=3.",
+        "These codes preserve BMI category order, not exact BMI spacing or clinical risk.",
+        "Version 1.1.0 replaces the four BMI one-hot columns with this single ordered code."
+      ],
+      "aliases": {
+        "healthy weight": "healthy",
+        "healthy_weight": "healthy",
+        "normal": "healthy",
+        "normal weight": "healthy",
+        "obesity": "obese"
+      },
+      "bands": [
+        {
+          "value": "underweight",
+          "lower_inclusive": 0,
+          "upper_exclusive": 18.5
+        },
+        {
+          "value": "healthy",
+          "lower_inclusive": 18.5,
+          "upper_exclusive": 25
+        },
+        {
+          "value": "overweight",
+          "lower_inclusive": 25,
+          "upper_exclusive": 30
+        },
+        {
+          "value": "obese",
+          "lower_inclusive": 30,
+          "upper_exclusive": null
+        }
+      ],
+      "output_column": "bmi_cat_code",
+      "codes": {
+        "underweight": 0,
+        "healthy": 1,
+        "overweight": 2,
+        "obese": 3
+      }
+    },
+    "smoking": {
+      "label": "Cigarette smoking status",
+      "definition": "Cigarette history using the lifetime 100-cigarette screen.",
+      "encoding": "one_hot",
+      "categories": [
+        {
+          "value": "never",
+          "label": "Fewer than 100 cigarettes in lifetime",
+          "output_column": "smoking__never"
+        },
+        {
+          "value": "former",
+          "label": "At least 100 lifetime; currently not smoking",
+          "output_column": "smoking__former"
+        },
+        {
+          "value": "current",
+          "label": "At least 100 lifetime; currently smoking daily or some days",
+          "output_column": "smoking__current"
+        }
+      ],
+      "rules": [
+        "If lifetime 100-cigarette screen is No, map to never.",
+        "If Yes, daily/some-days smoking maps to current; currently not at all maps to former.",
+        "An unknown screen or required follow-up stays missing; do not infer cigarette status from vaping."
+      ],
+      "aliases": {
+        "never smoker": "never",
+        "former smoker": "former",
+        "current smoker": "current"
+      }
+    },
+    "hearing_any": {
+      "label": "Any hearing trouble without aids",
+      "definition": "Self-rated hearing without hearing aids.",
+      "encoding": "binary",
+      "output_column": "hearing_any",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [
+        "Excellent/good -> 0; a little/moderate/a lot of trouble/deaf -> 1."
+      ],
+      "aliases": {
+        "excellent": "no",
+        "good": "no",
+        "a little trouble": "yes",
+        "little trouble": "yes",
+        "moderate trouble": "yes",
+        "a lot of trouble": "yes",
+        "deaf": "yes"
+      }
+    }
+  },
+  "missing_policy": {
+    "output": "empty CSV cells / Python None; never silently mapped to No or category zero",
+    "accepted_labels": [
+      "",
+      "not sure",
+      "not_sure",
+      "don't know",
+      "do not know",
+      "unknown",
+      "refused",
+      "prefer not to answer",
+      "prefer_not_to_answer",
+      "n/a",
+      "na",
+      "nan"
+    ],
+    "sex_extra_missing": [
+      "another category",
+      "another_category"
+    ],
+    "imputation": "None at this coding stage. Save training-derived imputation separately if introduced later."
+  },
+  "binary_input_codes": {
+    "0": 0,
+    "0.0": 0,
+    "no": 0,
+    "false": 0,
+    "1": 1,
+    "1.0": 1,
+    "yes": 1,
+    "true": 1
+  },
+  "source_codebook_sha256": "a0289e0214afcca75394551a5cf415109db4b90e627c401ea756d1316c48e227"
+}

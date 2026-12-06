@@ -1,0 +1,822 @@
+{
+  "codebook_version": "1.2.0",
+  "created_on": "2026-12-05",
+  "purpose": "One source of truth for source-category encoding and later user-to-model mapping.",
+  "row_identifier": "source_record_id",
+  "provenance_columns": [
+    "source_record_id",
+    "source",
+    "source_year",
+    "source_subset_row_index",
+    "comparability_grade",
+    "comparability_note"
+  ],
+  "missing_policy": {
+    "output": "empty CSV cells / Python None; never silently mapped to No or category zero",
+    "accepted_labels": [
+      "",
+      "not sure",
+      "not_sure",
+      "don't know",
+      "do not know",
+      "unknown",
+      "refused",
+      "prefer not to answer",
+      "prefer_not_to_answer",
+      "n/a",
+      "na",
+      "nan"
+    ],
+    "sex_extra_missing": [
+      "another category",
+      "another_category"
+    ],
+    "imputation": "None at this coding stage. Save training-derived imputation separately if introduced later."
+  },
+  "binary_input_codes": {
+    "0": 0,
+    "0.0": 0,
+    "no": 0,
+    "false": 0,
+    "1": 1,
+    "1.0": 1,
+    "yes": 1,
+    "true": 1
+  },
+  "training_notes": [
+    "Coded CSV contains the row ID followed by ordered model columns. Drop the ID before training.",
+    "Ordinal codes are coding values; scaling/fitting is a separate training step. Keep the same preprocessing at inference.",
+    "A simple later scaling choice is age_band_code /3, bmi_cat_code /3, duration_band_code /3, and toothloss_code /3, using fixed denominators; do not fit a new scaler per user.",
+    "Only sex and smoking use one-hot categories. Binary and ordinary ordered-step entries are 0/1; valid special responses use 0.5 in step columns and 1 in their separate status flag.",
+    "Compare equal-step ordinal band encoding with one-hot encoding during model selection.",
+    "All input records are retained in original order, including relative-judgment records. No synthetic records, row filtering, or clustering is performed.",
+    "Dental recency and walking difficulty use ordered step columns plus a special-response flag; do not pass their ranks as an additional duplicate feature.",
+    "The default coded step and status coordinates are unweighted. Their special-to-ordinary squared distances are respectively 1.75 (dental) and 2 (walking).",
+    "Weights should be chosen for each original field as a group. The constant special-to-ordinary distance is a pairwise category property; it does not imply equal distances to fitted cluster centroids.",
+    "Fit future models using version 1.2.0 column order and reuse the same encoder and saved preprocessing for real users."
+  ],
+  "definition_sources": [
+    "CareCompass_Revised_Measurement_Matrix.csv (project definition source)",
+    "CareCompass_V1_Intake_Form_Guide_Simplified.pdf (project questionnaire source)",
+    "https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html",
+    "https://www.cdc.gov/brfss/annual_data/2023/pdf/2023-calculated-variables-version4-508.pdf",
+    "https://www.cdc.gov/brfss/questionnaires/pdf-ques/2022-BRFSS-Questionnaire-508.pdf",
+    "https://ftp.cdc.gov/pub/health_Statistics/nchs/Survey_Questionnaires/NHIS/2018/english/qadult.pdf"
+  ],
+  "fields": {
+    "age_band": {
+      "label": "Age band",
+      "definition": "Age in completed years, grouped.",
+      "encoding": "ordinal",
+      "output_column": "age_band_code",
+      "codes": {
+        "20-39": 0,
+        "40-59": 1,
+        "60-79": 2,
+        "80+": 3
+      },
+      "bands": [
+        {
+          "value": "20-39",
+          "lower_inclusive": 20,
+          "upper_exclusive": 40
+        },
+        {
+          "value": "40-59",
+          "lower_inclusive": 40,
+          "upper_exclusive": 60
+        },
+        {
+          "value": "60-79",
+          "lower_inclusive": 60,
+          "upper_exclusive": 80
+        },
+        {
+          "value": "80+",
+          "lower_inclusive": 80,
+          "upper_exclusive": null
+        }
+      ],
+      "rules": [
+        "Assign actual age to the same interval; do not substitute a midpoint.",
+        "Endocrinologist uses only 20-39=0, 40-59=1, 60-79=2; no 80+ code is configured.",
+        "These are ordered band codes, not ages or clinical risk scores."
+      ],
+      "aliases": {}
+    },
+    "sex": {
+      "label": "Survey-recorded sex",
+      "definition": "Sex recorded in the source survey; not gender identity.",
+      "encoding": "one_hot",
+      "categories": [
+        {
+          "value": "male",
+          "label": "Male",
+          "output_column": "sex__male"
+        },
+        {
+          "value": "female",
+          "label": "Female",
+          "output_column": "sex__female"
+        }
+      ],
+      "rules": [
+        "Another category and Prefer not to answer remain missing; neither is mapped to male/female."
+      ],
+      "aliases": {
+        "m": "male",
+        "f": "female"
+      }
+    },
+    "bmi_cat": {
+      "label": "BMI category",
+      "definition": "Adult BMI from height and weight; not body-fat percentage.",
+      "encoding": "ordinal",
+      "rules": [
+        "BMI = weight_kg / height_m squared.",
+        "Use full precision to assign the category, before rounding for display.",
+        "If currently pregnant, leave BMI unavailable to follow the project intake specification.",
+        "Do not impose an assumed health-risk ranking on BMI categories.",
+        "Height, weight, and BMI must be positive.",
+        "After category assignment, encode underweight=0, healthy=1, overweight=2, obese=3.",
+        "These codes preserve BMI category order, not exact BMI spacing or clinical risk.",
+        "Version 1.1.0 replaces the four BMI one-hot columns with this single ordered code."
+      ],
+      "aliases": {
+        "healthy weight": "healthy",
+        "healthy_weight": "healthy",
+        "normal": "healthy",
+        "normal weight": "healthy",
+        "obesity": "obese"
+      },
+      "bands": [
+        {
+          "value": "underweight",
+          "lower_inclusive": 0,
+          "upper_exclusive": 18.5
+        },
+        {
+          "value": "healthy",
+          "lower_inclusive": 18.5,
+          "upper_exclusive": 25
+        },
+        {
+          "value": "overweight",
+          "lower_inclusive": 25,
+          "upper_exclusive": 30
+        },
+        {
+          "value": "obese",
+          "lower_inclusive": 30,
+          "upper_exclusive": null
+        }
+      ],
+      "output_column": "bmi_cat_code",
+      "codes": {
+        "underweight": 0,
+        "healthy": 1,
+        "overweight": 2,
+        "obese": 3
+      }
+    },
+    "duration_band": {
+      "label": "Diabetes duration band",
+      "definition": "Completed current age minus exact age at diabetes diagnosis, grouped in years.",
+      "encoding": "ordinal",
+      "output_column": "duration_band_code",
+      "codes": {
+        "0-4": 0,
+        "5-9": 1,
+        "10-19": 2,
+        "20+": 3
+      },
+      "bands": [
+        {
+          "value": "0-4",
+          "lower_inclusive": 0,
+          "upper_exclusive": 5
+        },
+        {
+          "value": "5-9",
+          "lower_inclusive": 5,
+          "upper_exclusive": 10
+        },
+        {
+          "value": "10-19",
+          "lower_inclusive": 10,
+          "upper_exclusive": 20
+        },
+        {
+          "value": "20+",
+          "lower_inclusive": 20,
+          "upper_exclusive": null
+        }
+      ],
+      "rules": [
+        "Calculate only from exact current and diagnosis ages, not from age-band midpoints or top-coded ages.",
+        "Diagnosis age must be nonnegative and no greater than current age.",
+        "Codes express order; the interval widths are not equal and 20+ has no midpoint."
+      ],
+      "aliases": {}
+    },
+    "insulin": {
+      "label": "Current insulin use",
+      "definition": "Currently taking insulin.",
+      "encoding": "binary",
+      "output_column": "insulin",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [],
+      "aliases": {}
+    },
+    "smoking": {
+      "label": "Cigarette smoking status",
+      "definition": "Cigarette history using the lifetime 100-cigarette screen.",
+      "encoding": "one_hot",
+      "categories": [
+        {
+          "value": "never",
+          "label": "Fewer than 100 cigarettes in lifetime",
+          "output_column": "smoking__never"
+        },
+        {
+          "value": "former",
+          "label": "At least 100 lifetime; currently not smoking",
+          "output_column": "smoking__former"
+        },
+        {
+          "value": "current",
+          "label": "At least 100 lifetime; currently smoking daily or some days",
+          "output_column": "smoking__current"
+        }
+      ],
+      "rules": [
+        "If lifetime 100-cigarette screen is No, map to never.",
+        "If Yes, daily/some-days smoking maps to current; currently not at all maps to former.",
+        "An unknown screen or required follow-up stays missing; do not infer cigarette status from vaping."
+      ],
+      "aliases": {
+        "never smoker": "never",
+        "former smoker": "former",
+        "current smoker": "current"
+      }
+    },
+    "exercise30": {
+      "label": "Leisure exercise in past 30 days",
+      "definition": "Any leisure physical activity/exercise in the past 30 days, excluding regular job activity.",
+      "encoding": "binary",
+      "output_column": "exercise30",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [
+        "1 means exercise reported; preserve this direction rather than reversing it into a risk score."
+      ],
+      "aliases": {}
+    },
+    "hypertension": {
+      "label": "Reported hypertension diagnosis",
+      "definition": "Ever diagnosed with high blood pressure, excluding pregnancy-only and borderline-only responses.",
+      "encoding": "binary",
+      "output_column": "hypertension",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [
+        "Yes -> 1; No, pregnancy-only, or borderline-only -> 0; Not sure -> missing."
+      ],
+      "aliases": {
+        "pregnancy-only": "no",
+        "pregnancy only": "no",
+        "borderline-only": "no",
+        "borderline only": "no"
+      }
+    },
+    "fruit_daily": {
+      "label": "Fruit/100% juice at least daily",
+      "definition": "Average fruit plus 100% fruit-juice consumption frequency is at least once per day.",
+      "encoding": "binary",
+      "output_column": "fruit_daily",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [
+        "Collect fruit excluding juice and 100% fruit juice separately, over the past 30 days.",
+        "Convert times per week /7 and times per month /30 to daily frequency; sum fruit and juice.",
+        "At least 1 time/day -> 1; below 1 -> 0. This is frequency, not serving size or dietary adequacy.",
+        "Do not treat an unknown component as zero."
+      ],
+      "aliases": {}
+    },
+    "veg_daily": {
+      "label": "Vegetables at least daily",
+      "definition": "Average combined vegetable consumption frequency is at least once per day.",
+      "encoding": "binary",
+      "output_column": "veg_daily",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [
+        "Collect leafy salads, fried potatoes, other potatoes/sweet potatoes, and other vegetables separately for the past 30 days.",
+        "Convert weekly /7 and monthly /30 to daily frequency, then sum the four groups.",
+        "At least 1 time/day -> 1; below 1 -> 0. This is frequency, not serving size or dietary adequacy.",
+        "Do not treat an unknown component as zero."
+      ],
+      "aliases": {}
+    },
+    "vision_severe": {
+      "label": "Blindness/serious seeing difficulty",
+      "definition": "Blindness or serious difficulty seeing, even when wearing glasses.",
+      "encoding": "binary",
+      "output_column": "vision_severe",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [
+        "Use a Yes/No response; do not substitute a five-level eyesight rating."
+      ],
+      "aliases": {}
+    },
+    "hearing_any": {
+      "label": "Any hearing trouble without aids",
+      "definition": "Self-rated hearing without hearing aids.",
+      "encoding": "binary",
+      "output_column": "hearing_any",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [
+        "Excellent/good -> 0; a little/moderate/a lot of trouble/deaf -> 1."
+      ],
+      "aliases": {
+        "excellent": "no",
+        "good": "no",
+        "a little trouble": "yes",
+        "little trouble": "yes",
+        "moderate trouble": "yes",
+        "a lot of trouble": "yes",
+        "deaf": "yes"
+      }
+    },
+    "footjoint30": {
+      "label": "Ankle/toe joint symptoms in past 30 days",
+      "definition": "Ankle/toe joint pain, aching or stiffness in past 30 days, based on joint screen and four side/site follow-ups.",
+      "encoding": "binary",
+      "output_column": "footjoint30",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [
+        "A No on the overall joint-symptom screen -> 0.",
+        "If screen is Yes, any Yes for right/left ankle or right/left toes -> 1; all four No -> 0.",
+        "If no positive site and a required site answer is unknown, leave missing. Exclude back/neck-only pain."
+      ],
+      "aliases": {}
+    },
+    "walk_quartermile": {
+      "label": "Quarter-mile walking difficulty",
+      "definition": "Difficulty walking a quarter mile (about three city blocks), by oneself and without special equipment.",
+      "encoding": "ordered_steps",
+      "rules": [
+        "For an ordinary ordered response, set each crossed category-boundary column to 1, later boundaries to 0, and the special-response flag to 0.",
+        "For does_not_do, set every step column to 0.5 and the separate does_not_do flag to 1.",
+        "The 0.5 values are numeric encoding coordinates, not estimated visit dates, probabilities, or walking-ability scores.",
+        "The special response has equal squared Euclidean distance to every individual ordinary level in this field before weighting.",
+        "Larger gaps between ordinary ordered levels change more step columns, increasing distance.",
+        "Not sure is missing: all step columns and the flag remain blank/None.",
+        "Special-response flags are observed answers, not missingness indicators. No source answer is imputed.",
+        "Does not do this activity is separate from cannot do at all and does not establish physical ability.",
+        "Ordinary adjacent-level squared distance is 1; first-to-last is 4; does-not-do-to-any-ordinary-level is 2 before weighting."
+      ],
+      "aliases": {
+        "no difficulty": "none",
+        "not at all difficult": "none",
+        "little difficulty": "little",
+        "only a little difficult": "little",
+        "somewhat difficult": "somewhat",
+        "very difficult": "very",
+        "cannot do at all": "cannot",
+        "can't do at all": "cannot",
+        "do not do this activity": "does_not_do",
+        "does not do this activity": "does_not_do",
+        "does not do": "does_not_do"
+      },
+      "ordered_categories": [
+        {
+          "value": "none",
+          "label": "No difficulty",
+          "rank": 0
+        },
+        {
+          "value": "little",
+          "label": "Only a little difficulty",
+          "rank": 1
+        },
+        {
+          "value": "somewhat",
+          "label": "Somewhat difficult",
+          "rank": 2
+        },
+        {
+          "value": "very",
+          "label": "Very difficult",
+          "rank": 3
+        },
+        {
+          "value": "cannot",
+          "label": "Cannot do at all",
+          "rank": 4
+        }
+      ],
+      "step_columns": [
+        {
+          "output_column": "walk_quartermile__step_1",
+          "minimum_rank": 1,
+          "meaning": "At least a little difficulty"
+        },
+        {
+          "output_column": "walk_quartermile__step_2",
+          "minimum_rank": 2,
+          "meaning": "At least somewhat difficult"
+        },
+        {
+          "output_column": "walk_quartermile__step_3",
+          "minimum_rank": 3,
+          "meaning": "At least very difficult"
+        },
+        {
+          "output_column": "walk_quartermile__step_4",
+          "minimum_rank": 4,
+          "meaning": "Cannot do at all"
+        }
+      ],
+      "special_response": {
+        "value": "does_not_do",
+        "label": "Does not do this activity",
+        "output_column": "walk_quartermile__does_not_do",
+        "step_fill_value": 0.5
+      }
+    },
+    "balance12": {
+      "label": "Past-year dizziness/balance symptoms",
+      "definition": "Any selected dizziness/balance symptom-family response in the past 12 months.",
+      "encoding": "binary",
+      "output_column": "balance12",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [
+        "For the prototype user form, use four symptom screens: vertigo, blurred vision with head movement, unsteadiness, and light-headedness/faintness.",
+        "Exclude episodes due to alcohol, recreational drugs, or medication.",
+        "Any Yes -> 1; all No -> 0; otherwise missing.",
+        "Retain every supplied record, including B_relative_judgment rows; do not change their values."
+      ],
+      "aliases": {}
+    },
+    "stroke_dx": {
+      "label": "Ever reported stroke diagnosis",
+      "definition": "Ever told by a health professional that the person had a stroke.",
+      "encoding": "binary",
+      "output_column": "stroke_dx",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [],
+      "aliases": {}
+    },
+    "toothloss": {
+      "label": "Permanent tooth loss due to decay/gum disease",
+      "definition": "Permanent teeth removed because of tooth decay or gum disease; exclude injury/orthodontic removals.",
+      "encoding": "ordinal",
+      "rules": [
+        "Encode none=0, 1-5=1, 6+ but not all=2, all=3.",
+        "Codes preserve tooth-loss category order; they are not exact tooth counts.",
+        "Do not replace the source ranges with midpoint tooth-count estimates."
+      ],
+      "aliases": {
+        "no teeth": "none",
+        "1 to 5": "1-5",
+        "6+ but not all": "6+_not_all",
+        "6 or more but not all": "6+_not_all",
+        "6 or more, but not all": "6+_not_all",
+        "all teeth": "all"
+      },
+      "category_labels": {
+        "none": "No teeth removed",
+        "1-5": "1 to 5 teeth",
+        "6+_not_all": "6 or more, but not all",
+        "all": "All permanent teeth"
+      },
+      "output_column": "toothloss_code",
+      "codes": {
+        "none": 0,
+        "1-5": 1,
+        "6+_not_all": 2,
+        "all": 3
+      }
+    },
+    "dental_recency": {
+      "label": "Time since last dental visit",
+      "definition": "Time since last visit to a dentist or dental clinic for any reason.",
+      "encoding": "ordered_steps",
+      "rules": [
+        "For an ordinary ordered response, set each crossed category-boundary column to 1, later boundaries to 0, and the special-response flag to 0.",
+        "For never, set every step column to 0.5 and the separate never flag to 1.",
+        "The 0.5 values are numeric encoding coordinates, not estimated visit dates, probabilities, or walking-ability scores.",
+        "The special response has equal squared Euclidean distance to every individual ordinary level in this field before weighting.",
+        "Larger gaps between ordinary ordered levels change more step columns, increasing distance.",
+        "Not sure is missing: all step columns and the flag remain blank/None.",
+        "Special-response flags are observed answers, not missingness indicators. No source answer is imputed.",
+        "Never is a valid separate response, not an elapsed-time rank.",
+        "Ordinary adjacent-band squared distance is 1; first-to-last is 3; never-to-any-ordinary-level is 1.75 before weighting.",
+        "Do not invent a midpoint or maximum for 5+ years."
+      ],
+      "aliases": {
+        "under 1 year": "<1_year",
+        "less than 1 year": "<1_year",
+        "1 to under 2 years": "1-<2_years",
+        "2 to under 5 years": "2-<5_years",
+        "5+ years": "5+_years",
+        "5 years or more": "5+_years",
+        "never visited": "never"
+      },
+      "bands": [
+        {
+          "value": "<1_year",
+          "lower_inclusive": 0,
+          "upper_exclusive": 1
+        },
+        {
+          "value": "1-<2_years",
+          "lower_inclusive": 1,
+          "upper_exclusive": 2
+        },
+        {
+          "value": "2-<5_years",
+          "lower_inclusive": 2,
+          "upper_exclusive": 5
+        },
+        {
+          "value": "5+_years",
+          "lower_inclusive": 5,
+          "upper_exclusive": null
+        }
+      ],
+      "ordered_categories": [
+        {
+          "value": "<1_year",
+          "label": "Under 1 year",
+          "rank": 0
+        },
+        {
+          "value": "1-<2_years",
+          "label": "1 to under 2 years",
+          "rank": 1
+        },
+        {
+          "value": "2-<5_years",
+          "label": "2 to under 5 years",
+          "rank": 2
+        },
+        {
+          "value": "5+_years",
+          "label": "5 years or more",
+          "rank": 3
+        }
+      ],
+      "step_columns": [
+        {
+          "output_column": "dental_recency__step_1",
+          "minimum_rank": 1,
+          "meaning": "At least the 1-under-2-years band"
+        },
+        {
+          "output_column": "dental_recency__step_2",
+          "minimum_rank": 2,
+          "meaning": "At least the 2-under-5-years band"
+        },
+        {
+          "output_column": "dental_recency__step_3",
+          "minimum_rank": 3,
+          "meaning": "The 5+ years band"
+        }
+      ],
+      "special_response": {
+        "value": "never",
+        "label": "Never visited",
+        "output_column": "dental_recency__never",
+        "step_fill_value": 0.5
+      }
+    },
+    "kidney_dx": {
+      "label": "Reported kidney-disease diagnosis",
+      "definition": "Ever reported a kidney-disease diagnosis; exclude kidney stones, bladder infection, and incontinence.",
+      "encoding": "binary",
+      "output_column": "kidney_dx",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [
+        "This is a diagnosis-history flag, not an eGFR/UACR result."
+      ],
+      "aliases": {}
+    },
+    "slow_foot_sore": {
+      "label": "Lifetime slow-healing foot-sore history",
+      "definition": "Ever had foot sores or irritations taking more than four weeks to heal.",
+      "encoding": "binary",
+      "output_column": "slow_foot_sore",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [
+        "This is lifetime history, not a current rash/wound and not a past-year-only question."
+      ],
+      "aliases": {}
+    },
+    "walking_serious": {
+      "label": "Serious walking/stair-climbing difficulty",
+      "definition": "Serious difficulty walking or climbing stairs.",
+      "encoding": "binary",
+      "output_column": "walking_serious",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [
+        "Keep this binary question separate from the NHIS quarter-mile difficulty scale."
+      ],
+      "aliases": {}
+    }
+  },
+  "specialists": {
+    "DENT": {
+      "name": "Dentist",
+      "folder": "Dentist",
+      "original_csv": "Dentist/DENT_revised_panel.csv",
+      "coded_csv": "Dentist/DENT_coded_panel.csv",
+      "input_fields": [
+        "age_band",
+        "sex",
+        "bmi_cat",
+        "smoking",
+        "toothloss",
+        "dental_recency"
+      ]
+    },
+    "DERM": {
+      "name": "Dermatologist",
+      "folder": "Dermatologist",
+      "original_csv": "Dermatologist/DERM_revised_panel.csv",
+      "coded_csv": "Dermatologist/DERM_coded_panel.csv",
+      "input_fields": [
+        "age_band",
+        "sex",
+        "bmi_cat",
+        "insulin",
+        "smoking",
+        "slow_foot_sore"
+      ]
+    },
+    "ENDO": {
+      "name": "Endocrinologist",
+      "folder": "Endocrinologist",
+      "original_csv": "Endocrinologist/ENDO_revised_panel.csv",
+      "coded_csv": "Endocrinologist/ENDO_coded_panel.csv",
+      "input_fields": [
+        "age_band",
+        "sex",
+        "bmi_cat",
+        "duration_band",
+        "insulin"
+      ],
+      "ordinal_code_overrides": {
+        "age_band": {
+          "20-39": 0,
+          "40-59": 1,
+          "60-79": 2
+        }
+      }
+    },
+    "EXER": {
+      "name": "Physical Trainer",
+      "folder": "Physical_Trainer",
+      "original_csv": "Physical_Trainer/EXER_revised_panel.csv",
+      "coded_csv": "Physical_Trainer/EXER_coded_panel.csv",
+      "input_fields": [
+        "age_band",
+        "sex",
+        "bmi_cat",
+        "exercise30",
+        "walking_serious"
+      ]
+    },
+    "EYE": {
+      "name": "Optometrist",
+      "folder": "Optometrist",
+      "original_csv": "Optometrist/EYE_revised_panel.csv",
+      "coded_csv": "Optometrist/EYE_coded_panel.csv",
+      "input_fields": [
+        "age_band",
+        "sex",
+        "bmi_cat",
+        "insulin",
+        "smoking",
+        "vision_severe"
+      ]
+    },
+    "FOOT": {
+      "name": "Podiatrist",
+      "folder": "Podiatrist",
+      "original_csv": "Podiatrist/FOOT_revised_panel.csv",
+      "coded_csv": "Podiatrist/FOOT_coded_panel.csv",
+      "input_fields": [
+        "age_band",
+        "sex",
+        "bmi_cat",
+        "footjoint30",
+        "walk_quartermile"
+      ]
+    },
+    "HEAR": {
+      "name": "Audiologist",
+      "folder": "Audiologist",
+      "original_csv": "Audiologist/HEAR_revised_panel.csv",
+      "coded_csv": "Audiologist/HEAR_coded_panel.csv",
+      "input_fields": [
+        "age_band",
+        "sex",
+        "bmi_cat",
+        "smoking",
+        "hearing_any"
+      ]
+    },
+    "NEURO": {
+      "name": "Neurologist",
+      "folder": "Neurologist",
+      "original_csv": "Neurologist/NEURO_revised_panel.csv",
+      "coded_csv": "Neurologist/NEURO_coded_panel.csv",
+      "input_fields": [
+        "age_band",
+        "sex",
+        "balance12",
+        "stroke_dx"
+      ]
+    },
+    "PCP": {
+      "name": "Primary Care Doctor",
+      "folder": "Primary_Care_Doctor",
+      "original_csv": "Primary_Care_Doctor/PCP_revised_panel.csv",
+      "coded_csv": "Primary_Care_Doctor/PCP_coded_panel.csv",
+      "input_fields": [
+        "age_band",
+        "sex",
+        "bmi_cat",
+        "insulin",
+        "smoking",
+        "exercise30",
+        "hypertension"
+      ]
+    },
+    "RD": {
+      "name": "Registered Dietitian",
+      "folder": "Registered_Dietitian",
+      "original_csv": "Registered_Dietitian/RD_revised_panel.csv",
+      "coded_csv": "Registered_Dietitian/RD_coded_panel.csv",
+      "input_fields": [
+        "age_band",
+        "sex",
+        "bmi_cat",
+        "exercise30",
+        "fruit_daily",
+        "veg_daily"
+      ]
+    },
+    "RENAL": {
+      "name": "Nephrologist",
+      "folder": "Nephrologist",
+      "original_csv": "Nephrologist/RENAL_revised_panel.csv",
+      "coded_csv": "Nephrologist/RENAL_coded_panel.csv",
+      "input_fields": [
+        "age_band",
+        "sex",
+        "bmi_cat",
+        "hypertension",
+        "kidney_dx"
+      ]
+    }
+  }
+}

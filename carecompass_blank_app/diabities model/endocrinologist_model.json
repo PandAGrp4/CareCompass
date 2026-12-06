@@ -1,0 +1,268 @@
+{
+  "model_type": "KMeans",
+  "specialist": "ENDO",
+  "model_version": "1.0.0",
+  "codebook_version": "1.2.0",
+  "k": 4,
+  "cluster_id_offset": 1,
+  "feature_order": [
+    "age_band_code",
+    "sex__male",
+    "sex__female",
+    "bmi_cat_code",
+    "duration_band_code",
+    "insulin"
+  ],
+  "scaling_multipliers": [
+    0.5,
+    0.7071067811865475,
+    0.7071067811865475,
+    0.3333333333333333,
+    0.3333333333333333,
+    1.0
+  ],
+  "centroids_scaled": [
+    [
+      0.8131141345427061,
+      0.7071067811865721,
+      1.5543122344752192e-15,
+      0.8133030990173847,
+      0.7060342655580731,
+      1.0000000000000893
+    ],
+    [
+      0.8010130246020244,
+      -2.1538326677728037e-14,
+      0.7071067811865059,
+      0.8314382192819243,
+      0.7402660050995764,
+      1.0000000000000768
+    ],
+    [
+      0.8261816804016288,
+      0.7071067811866023,
+      1.5543122344752192e-15,
+      0.8075526506899061,
+      0.47229326513214104,
+      8.826273045769994e-14
+    ],
+    [
+      0.8194189602446484,
+      -2.786659791809143e-14,
+      0.7071067811865712,
+      0.8206591913013932,
+      0.48433571185864643,
+      7.815970093361102e-14
+    ]
+  ],
+  "input_fields": [
+    "age_band",
+    "sex",
+    "bmi_cat",
+    "duration_band",
+    "insulin"
+  ],
+  "encoding_fields": {
+    "age_band": {
+      "label": "Age band",
+      "definition": "Age in completed years, grouped.",
+      "encoding": "ordinal",
+      "output_column": "age_band_code",
+      "codes": {
+        "20-39": 0,
+        "40-59": 1,
+        "60-79": 2
+      },
+      "bands": [
+        {
+          "value": "20-39",
+          "lower_inclusive": 20,
+          "upper_exclusive": 40
+        },
+        {
+          "value": "40-59",
+          "lower_inclusive": 40,
+          "upper_exclusive": 60
+        },
+        {
+          "value": "60-79",
+          "lower_inclusive": 60,
+          "upper_exclusive": 80
+        }
+      ],
+      "rules": [
+        "Assign actual age to the same interval; do not substitute a midpoint.",
+        "Endocrinologist uses only 20-39=0, 40-59=1, 60-79=2; no 80+ code is configured.",
+        "These are ordered band codes, not ages or clinical risk scores."
+      ],
+      "aliases": {}
+    },
+    "sex": {
+      "label": "Survey-recorded sex",
+      "definition": "Sex recorded in the source survey; not gender identity.",
+      "encoding": "one_hot",
+      "categories": [
+        {
+          "value": "male",
+          "label": "Male",
+          "output_column": "sex__male"
+        },
+        {
+          "value": "female",
+          "label": "Female",
+          "output_column": "sex__female"
+        }
+      ],
+      "rules": [
+        "Another category and Prefer not to answer remain missing; neither is mapped to male/female."
+      ],
+      "aliases": {
+        "m": "male",
+        "f": "female"
+      }
+    },
+    "bmi_cat": {
+      "label": "BMI category",
+      "definition": "Adult BMI from height and weight; not body-fat percentage.",
+      "encoding": "ordinal",
+      "rules": [
+        "BMI = weight_kg / height_m squared.",
+        "Use full precision to assign the category, before rounding for display.",
+        "If currently pregnant, leave BMI unavailable to follow the project intake specification.",
+        "Do not impose an assumed health-risk ranking on BMI categories.",
+        "Height, weight, and BMI must be positive.",
+        "After category assignment, encode underweight=0, healthy=1, overweight=2, obese=3.",
+        "These codes preserve BMI category order, not exact BMI spacing or clinical risk.",
+        "Version 1.1.0 replaces the four BMI one-hot columns with this single ordered code."
+      ],
+      "aliases": {
+        "healthy weight": "healthy",
+        "healthy_weight": "healthy",
+        "normal": "healthy",
+        "normal weight": "healthy",
+        "obesity": "obese"
+      },
+      "bands": [
+        {
+          "value": "underweight",
+          "lower_inclusive": 0,
+          "upper_exclusive": 18.5
+        },
+        {
+          "value": "healthy",
+          "lower_inclusive": 18.5,
+          "upper_exclusive": 25
+        },
+        {
+          "value": "overweight",
+          "lower_inclusive": 25,
+          "upper_exclusive": 30
+        },
+        {
+          "value": "obese",
+          "lower_inclusive": 30,
+          "upper_exclusive": null
+        }
+      ],
+      "output_column": "bmi_cat_code",
+      "codes": {
+        "underweight": 0,
+        "healthy": 1,
+        "overweight": 2,
+        "obese": 3
+      }
+    },
+    "duration_band": {
+      "label": "Diabetes duration band",
+      "definition": "Completed current age minus exact age at diabetes diagnosis, grouped in years.",
+      "encoding": "ordinal",
+      "output_column": "duration_band_code",
+      "codes": {
+        "0-4": 0,
+        "5-9": 1,
+        "10-19": 2,
+        "20+": 3
+      },
+      "bands": [
+        {
+          "value": "0-4",
+          "lower_inclusive": 0,
+          "upper_exclusive": 5
+        },
+        {
+          "value": "5-9",
+          "lower_inclusive": 5,
+          "upper_exclusive": 10
+        },
+        {
+          "value": "10-19",
+          "lower_inclusive": 10,
+          "upper_exclusive": 20
+        },
+        {
+          "value": "20+",
+          "lower_inclusive": 20,
+          "upper_exclusive": null
+        }
+      ],
+      "rules": [
+        "Calculate only from exact current and diagnosis ages, not from age-band midpoints or top-coded ages.",
+        "Diagnosis age must be nonnegative and no greater than current age.",
+        "Codes express order; the interval widths are not equal and 20+ has no midpoint."
+      ],
+      "aliases": {}
+    },
+    "insulin": {
+      "label": "Current insulin use",
+      "definition": "Currently taking insulin.",
+      "encoding": "binary",
+      "output_column": "insulin",
+      "codes": {
+        "No": 0,
+        "Yes": 1
+      },
+      "rules": [],
+      "aliases": {}
+    }
+  },
+  "missing_policy": {
+    "output": "empty CSV cells / Python None; never silently mapped to No or category zero",
+    "accepted_labels": [
+      "",
+      "not sure",
+      "not_sure",
+      "don't know",
+      "do not know",
+      "unknown",
+      "refused",
+      "prefer not to answer",
+      "prefer_not_to_answer",
+      "n/a",
+      "na",
+      "nan"
+    ],
+    "sex_extra_missing": [
+      "another category",
+      "another_category"
+    ],
+    "imputation": "None at this coding stage. Save training-derived imputation separately if introduced later."
+  },
+  "binary_input_codes": {
+    "0": 0,
+    "0.0": 0,
+    "no": 0,
+    "false": 0,
+    "1": 1,
+    "1.0": 1,
+    "yes": 1,
+    "true": 1
+  },
+  "source_codebook_sha256": "a0289e0214afcca75394551a5cf415109db4b90e627c401ea756d1316c48e227",
+  "ordinal_code_overrides": {
+    "age_band": {
+      "20-39": 0,
+      "40-59": 1,
+      "60-79": 2
+    }
+  }
+}

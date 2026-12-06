@@ -1,0 +1,408 @@
+{
+  "model_type": "KMeans",
+  "specialist": "DENT",
+  "model_version": "1.0.0",
+  "codebook_version": "1.2.0",
+  "k": 4,
+  "cluster_id_offset": 1,
+  "feature_order": [
+    "age_band_code",
+    "sex__male",
+    "sex__female",
+    "bmi_cat_code",
+    "smoking__never",
+    "smoking__former",
+    "smoking__current",
+    "toothloss_code",
+    "dental_recency__step_1",
+    "dental_recency__step_2",
+    "dental_recency__step_3",
+    "dental_recency__never"
+  ],
+  "scaling_multipliers": [
+    0.3333333333333333,
+    0.7071067811865475,
+    0.7071067811865475,
+    0.3333333333333333,
+    0.7071067811865475,
+    0.7071067811865475,
+    0.7071067811865475,
+    0.3333333333333333,
+    0.5773502691896258,
+    0.5773502691896258,
+    0.5773502691896258,
+    0.5773502691896258
+  ],
+  "centroids_scaled": [
+    [
+      0.6079741154368024,
+      0.7071067811866096,
+      -4.496403249731884e-15,
+      0.7842257245242303,
+      8.043565813409259e-14,
+      0.543337869021512,
+      0.16376891216499878,
+      0.4383676025467049,
+      0.2520973646962536,
+      0.18430495755311885,
+      0.1097031797369448,
+      0.00572469215875291
+    ],
+    [
+      0.5682257746200913,
+      0.707106781186605,
+      -4.440892098500626e-15,
+      0.7996842313005723,
+      0.7071067811865457,
+      -3.047562202596055e-14,
+      -1.3947176746853529e-14,
+      0.2723899743437877,
+      0.19600511803039225,
+      0.13051055818625987,
+      0.06604148727497602,
+      0.004375419446789376
+    ],
+    [
+      0.6011880515953842,
+      -2.170486013142181e-14,
+      0.7071067811865648,
+      0.8024439918533607,
+      0.7071067811865285,
+      -6.661338147750939e-15,
+      -1.9234613901630837e-14,
+      0.32365919891378264,
+      0.19878016905602147,
+      0.1281106147214008,
+      0.06302642449809047,
+      0.0031748385474782304
+    ],
+    [
+      0.5822353051116712,
+      -2.098321516541546e-14,
+      0.7071067811865279,
+      0.8056256424633214,
+      3.5860203695392556e-14,
+      0.4852810205620094,
+      0.2218257606245236,
+      0.4706102233436102,
+      0.2591359071972504,
+      0.18419529193657863,
+      0.10132359644314794,
+      0.004208328286776108
+    ]
+  ],
+  "input_fields": [
+    "age_band",
+    "sex",
+    "bmi_cat",
+    "smoking",
+    "toothloss",
+    "dental_recency"
+  ],
+  "encoding_fields": {
+    "age_band": {
+      "label": "Age band",
+      "definition": "Age in completed years, grouped.",
+      "encoding": "ordinal",
+      "output_column": "age_band_code",
+      "codes": {
+        "20-39": 0,
+        "40-59": 1,
+        "60-79": 2,
+        "80+": 3
+      },
+      "bands": [
+        {
+          "value": "20-39",
+          "lower_inclusive": 20,
+          "upper_exclusive": 40
+        },
+        {
+          "value": "40-59",
+          "lower_inclusive": 40,
+          "upper_exclusive": 60
+        },
+        {
+          "value": "60-79",
+          "lower_inclusive": 60,
+          "upper_exclusive": 80
+        },
+        {
+          "value": "80+",
+          "lower_inclusive": 80,
+          "upper_exclusive": null
+        }
+      ],
+      "rules": [
+        "Assign actual age to the same interval; do not substitute a midpoint.",
+        "Endocrinologist uses only 20-39=0, 40-59=1, 60-79=2; no 80+ code is configured.",
+        "These are ordered band codes, not ages or clinical risk scores."
+      ],
+      "aliases": {}
+    },
+    "sex": {
+      "label": "Survey-recorded sex",
+      "definition": "Sex recorded in the source survey; not gender identity.",
+      "encoding": "one_hot",
+      "categories": [
+        {
+          "value": "male",
+          "label": "Male",
+          "output_column": "sex__male"
+        },
+        {
+          "value": "female",
+          "label": "Female",
+          "output_column": "sex__female"
+        }
+      ],
+      "rules": [
+        "Another category and Prefer not to answer remain missing; neither is mapped to male/female."
+      ],
+      "aliases": {
+        "m": "male",
+        "f": "female"
+      }
+    },
+    "bmi_cat": {
+      "label": "BMI category",
+      "definition": "Adult BMI from height and weight; not body-fat percentage.",
+      "encoding": "ordinal",
+      "rules": [
+        "BMI = weight_kg / height_m squared.",
+        "Use full precision to assign the category, before rounding for display.",
+        "If currently pregnant, leave BMI unavailable to follow the project intake specification.",
+        "Do not impose an assumed health-risk ranking on BMI categories.",
+        "Height, weight, and BMI must be positive.",
+        "After category assignment, encode underweight=0, healthy=1, overweight=2, obese=3.",
+        "These codes preserve BMI category order, not exact BMI spacing or clinical risk.",
+        "Version 1.1.0 replaces the four BMI one-hot columns with this single ordered code."
+      ],
+      "aliases": {
+        "healthy weight": "healthy",
+        "healthy_weight": "healthy",
+        "normal": "healthy",
+        "normal weight": "healthy",
+        "obesity": "obese"
+      },
+      "bands": [
+        {
+          "value": "underweight",
+          "lower_inclusive": 0,
+          "upper_exclusive": 18.5
+        },
+        {
+          "value": "healthy",
+          "lower_inclusive": 18.5,
+          "upper_exclusive": 25
+        },
+        {
+          "value": "overweight",
+          "lower_inclusive": 25,
+          "upper_exclusive": 30
+        },
+        {
+          "value": "obese",
+          "lower_inclusive": 30,
+          "upper_exclusive": null
+        }
+      ],
+      "output_column": "bmi_cat_code",
+      "codes": {
+        "underweight": 0,
+        "healthy": 1,
+        "overweight": 2,
+        "obese": 3
+      }
+    },
+    "smoking": {
+      "label": "Cigarette smoking status",
+      "definition": "Cigarette history using the lifetime 100-cigarette screen.",
+      "encoding": "one_hot",
+      "categories": [
+        {
+          "value": "never",
+          "label": "Fewer than 100 cigarettes in lifetime",
+          "output_column": "smoking__never"
+        },
+        {
+          "value": "former",
+          "label": "At least 100 lifetime; currently not smoking",
+          "output_column": "smoking__former"
+        },
+        {
+          "value": "current",
+          "label": "At least 100 lifetime; currently smoking daily or some days",
+          "output_column": "smoking__current"
+        }
+      ],
+      "rules": [
+        "If lifetime 100-cigarette screen is No, map to never.",
+        "If Yes, daily/some-days smoking maps to current; currently not at all maps to former.",
+        "An unknown screen or required follow-up stays missing; do not infer cigarette status from vaping."
+      ],
+      "aliases": {
+        "never smoker": "never",
+        "former smoker": "former",
+        "current smoker": "current"
+      }
+    },
+    "toothloss": {
+      "label": "Permanent tooth loss due to decay/gum disease",
+      "definition": "Permanent teeth removed because of tooth decay or gum disease; exclude injury/orthodontic removals.",
+      "encoding": "ordinal",
+      "rules": [
+        "Encode none=0, 1-5=1, 6+ but not all=2, all=3.",
+        "Codes preserve tooth-loss category order; they are not exact tooth counts.",
+        "Do not replace the source ranges with midpoint tooth-count estimates."
+      ],
+      "aliases": {
+        "no teeth": "none",
+        "1 to 5": "1-5",
+        "6+ but not all": "6+_not_all",
+        "6 or more but not all": "6+_not_all",
+        "6 or more, but not all": "6+_not_all",
+        "all teeth": "all"
+      },
+      "category_labels": {
+        "none": "No teeth removed",
+        "1-5": "1 to 5 teeth",
+        "6+_not_all": "6 or more, but not all",
+        "all": "All permanent teeth"
+      },
+      "output_column": "toothloss_code",
+      "codes": {
+        "none": 0,
+        "1-5": 1,
+        "6+_not_all": 2,
+        "all": 3
+      }
+    },
+    "dental_recency": {
+      "label": "Time since last dental visit",
+      "definition": "Time since last visit to a dentist or dental clinic for any reason.",
+      "encoding": "ordered_steps",
+      "rules": [
+        "For an ordinary ordered response, set each crossed category-boundary column to 1, later boundaries to 0, and the special-response flag to 0.",
+        "For never, set every step column to 0.5 and the separate never flag to 1.",
+        "The 0.5 values are numeric encoding coordinates, not estimated visit dates, probabilities, or walking-ability scores.",
+        "The special response has equal squared Euclidean distance to every individual ordinary level in this field before weighting.",
+        "Larger gaps between ordinary ordered levels change more step columns, increasing distance.",
+        "Not sure is missing: all step columns and the flag remain blank/None.",
+        "Special-response flags are observed answers, not missingness indicators. No source answer is imputed.",
+        "Never is a valid separate response, not an elapsed-time rank.",
+        "Ordinary adjacent-band squared distance is 1; first-to-last is 3; never-to-any-ordinary-level is 1.75 before weighting.",
+        "Do not invent a midpoint or maximum for 5+ years."
+      ],
+      "aliases": {
+        "under 1 year": "<1_year",
+        "less than 1 year": "<1_year",
+        "1 to under 2 years": "1-<2_years",
+        "2 to under 5 years": "2-<5_years",
+        "5+ years": "5+_years",
+        "5 years or more": "5+_years",
+        "never visited": "never"
+      },
+      "bands": [
+        {
+          "value": "<1_year",
+          "lower_inclusive": 0,
+          "upper_exclusive": 1
+        },
+        {
+          "value": "1-<2_years",
+          "lower_inclusive": 1,
+          "upper_exclusive": 2
+        },
+        {
+          "value": "2-<5_years",
+          "lower_inclusive": 2,
+          "upper_exclusive": 5
+        },
+        {
+          "value": "5+_years",
+          "lower_inclusive": 5,
+          "upper_exclusive": null
+        }
+      ],
+      "ordered_categories": [
+        {
+          "value": "<1_year",
+          "label": "Under 1 year",
+          "rank": 0
+        },
+        {
+          "value": "1-<2_years",
+          "label": "1 to under 2 years",
+          "rank": 1
+        },
+        {
+          "value": "2-<5_years",
+          "label": "2 to under 5 years",
+          "rank": 2
+        },
+        {
+          "value": "5+_years",
+          "label": "5 years or more",
+          "rank": 3
+        }
+      ],
+      "step_columns": [
+        {
+          "output_column": "dental_recency__step_1",
+          "minimum_rank": 1,
+          "meaning": "At least the 1-under-2-years band"
+        },
+        {
+          "output_column": "dental_recency__step_2",
+          "minimum_rank": 2,
+          "meaning": "At least the 2-under-5-years band"
+        },
+        {
+          "output_column": "dental_recency__step_3",
+          "minimum_rank": 3,
+          "meaning": "The 5+ years band"
+        }
+      ],
+      "special_response": {
+        "value": "never",
+        "label": "Never visited",
+        "output_column": "dental_recency__never",
+        "step_fill_value": 0.5
+      }
+    }
+  },
+  "missing_policy": {
+    "output": "empty CSV cells / Python None; never silently mapped to No or category zero",
+    "accepted_labels": [
+      "",
+      "not sure",
+      "not_sure",
+      "don't know",
+      "do not know",
+      "unknown",
+      "refused",
+      "prefer not to answer",
+      "prefer_not_to_answer",
+      "n/a",
+      "na",
+      "nan"
+    ],
+    "sex_extra_missing": [
+      "another category",
+      "another_category"
+    ],
+    "imputation": "None at this coding stage. Save training-derived imputation separately if introduced later."
+  },
+  "binary_input_codes": {
+    "0": 0,
+    "0.0": 0,
+    "no": 0,
+    "false": 0,
+    "1": 1,
+    "1.0": 1,
+    "yes": 1,
+    "true": 1
+  },
+  "source_codebook_sha256": "a0289e0214afcca75394551a5cf415109db4b90e627c401ea756d1316c48e227"
+}
