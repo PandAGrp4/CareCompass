@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { useCallback, useEffect, useState } from "react";
 
 const formatNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
@@ -164,3 +165,24 @@ export default function App() {
   );
 }
 
+=======
+import {
+  BrowserRouter,
+  Route,
+  Routes,
+} from "react-router-dom";
+
+import HomePage from "./pages/HomePage.jsx";
+import IntakePage from "./pages/IntakePage.jsx";
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/intake" element={<IntakePage />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+>>>>>>> ae87001 (Updating the entirety of the webpage to create the skeleton of the project.)
