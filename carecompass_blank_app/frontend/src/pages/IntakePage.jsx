@@ -1,0 +1,681 @@
+import { useNavigate } from "react-router-dom";
+
+export default function IntakePage() {
+  const navigate = useNavigate();
+
+  function handleSubmit(event) {
+    event.preventDefault();
+
+    const form = event.currentTarget;
+
+    const selectedRaceEthnicity =
+      form.querySelectorAll(
+        'input[name="race_ethnicity"]:checked',
+      );
+
+    if (selectedRaceEthnicity.length === 0) {
+      alert(
+        "Please select at least one Race / Ethnic Background option.",
+      );
+
+      return;
+    }
+
+    /*
+      Database saving will be added later.
+
+      For now:
+      1. The browser validates required fields.
+      2. We validate Race / Ethnic Background.
+      3. A valid form proceeds to the Health Survey.
+    */
+
+    navigate("/survey");
+  }
+
+  return (
+    <main className="intake-page">
+      {/* HEADER */}
+
+      <header className="page-header">
+        <div className="brand">
+          <span
+            className="brand-mark"
+            aria-hidden="true"
+          >
+            +
+          </span>
+
+          CareCompass
+        </div>
+
+        <span className="version-label">
+          PATIENT INTAKE
+        </span>
+      </header>
+
+      {/* INTRO */}
+
+      <section className="intake-intro">
+        <p className="eyebrow">
+          PATIENT INTAKE
+        </p>
+
+        <h1>Tell us about yourself</h1>
+
+        <p className="intro-copy">
+          Please provide the information below so
+          CareCompass can prepare your health survey
+          and future care recommendations.
+        </p>
+
+        <p className="required-note">
+          Fields marked with * are required.
+        </p>
+      </section>
+
+      <form
+        className="intake-form"
+        onSubmit={handleSubmit}
+      >
+        {/* =================================================
+            PERSONAL INFORMATION
+        ================================================= */}
+
+        <section className="form-section">
+          <div className="form-section-heading">
+            <span className="form-step">
+              1
+            </span>
+
+            <div>
+              <h2>Personal Information</h2>
+
+              <p>
+                Your basic contact information.
+              </p>
+            </div>
+          </div>
+
+          <div className="form-grid">
+            <label>
+              First Name *
+              <input
+                type="text"
+                name="first_name"
+                required
+              />
+            </label>
+
+            <label>
+              Middle Name
+              <input
+                type="text"
+                name="middle_name"
+              />
+            </label>
+
+            <label>
+              Last Name *
+              <input
+                type="text"
+                name="last_name"
+                required
+              />
+            </label>
+
+            <label>
+              Phone Number *
+              <input
+                type="tel"
+                name="phone_number"
+                required
+              />
+            </label>
+
+            <label>
+              Email Address *
+              <input
+                type="email"
+                name="email_address"
+                required
+              />
+            </label>
+          </div>
+        </section>
+
+        {/* =================================================
+            DEMOGRAPHIC INFORMATION
+        ================================================= */}
+
+        <section className="form-section">
+          <div className="form-section-heading">
+            <span className="form-step">
+              2
+            </span>
+
+            <div>
+              <h2>
+                Demographic Information
+              </h2>
+
+              <p>
+                This information may help
+                CareCompass compare your health
+                profile with relevant research.
+              </p>
+            </div>
+          </div>
+
+          <div className="form-grid">
+            <label>
+              Date of Birth *
+              <input
+                type="date"
+                name="date_of_birth"
+                required
+              />
+            </label>
+
+            <label>
+  Sex at Birth *
+  <select
+    name="sex_at_birth"
+    defaultValue=""
+    required
+  >
+    <option
+      value=""
+      disabled
+    >
+      Select an option
+    </option>
+
+    <option value="Female">
+      Female
+    </option>
+
+    <option value="Male">
+      Male
+    </option>
+
+    <option value="Intersex">
+      Intersex
+    </option>
+  </select>
+</label>
+
+            <fieldset className="full-width checkbox-group">
+              <legend>
+                Race / Ethnic Background *
+              </legend>
+
+              <p className="field-help">
+                Select all that apply. At least one
+                selection is required.
+              </p>
+
+              <div className="checkbox-grid">
+                <label className="checkbox-option">
+                  <input
+                    type="checkbox"
+                    name="race_ethnicity"
+                    value="American Indian or Alaska Native"
+                  />
+
+                  <span>
+                    American Indian or Alaska
+                    Native
+                  </span>
+                </label>
+
+                <label className="checkbox-option">
+                  <input
+                    type="checkbox"
+                    name="race_ethnicity"
+                    value="Asian"
+                  />
+
+                  <span>
+                    Asian
+                  </span>
+                </label>
+
+                <label className="checkbox-option">
+                  <input
+                    type="checkbox"
+                    name="race_ethnicity"
+                    value="Black or African American"
+                  />
+
+                  <span>
+                    Black or African American
+                  </span>
+                </label>
+
+                <label className="checkbox-option">
+                  <input
+                    type="checkbox"
+                    name="race_ethnicity"
+                    value="Hispanic or Latino"
+                  />
+
+                  <span>
+                    Hispanic or Latino
+                  </span>
+                </label>
+
+                <label className="checkbox-option">
+                  <input
+                    type="checkbox"
+                    name="race_ethnicity"
+                    value="Middle Eastern or North African"
+                  />
+
+                  <span>
+                    Middle Eastern or North African
+                  </span>
+                </label>
+
+                <label className="checkbox-option">
+                  <input
+                    type="checkbox"
+                    name="race_ethnicity"
+                    value="Native Hawaiian or Other Pacific Islander"
+                  />
+
+                  <span>
+                    Native Hawaiian or Other Pacific
+                    Islander
+                  </span>
+                </label>
+
+                <label className="checkbox-option">
+                  <input
+                    type="checkbox"
+                    name="race_ethnicity"
+                    value="White"
+                  />
+
+                  <span>
+                    White
+                  </span>
+                </label>
+
+                <label className="checkbox-option">
+                  <input
+                    type="checkbox"
+                    name="race_ethnicity"
+                    value="Other"
+                  />
+
+                  <span>
+                    Other
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+          </div>
+        </section>
+
+        {/* =================================================
+            HEALTH INFORMATION
+        ================================================= */}
+
+        <section className="form-section">
+          <div className="form-section-heading">
+            <span className="form-step">
+              3
+            </span>
+
+            <div>
+              <h2>Health Information</h2>
+
+              <p>
+                Tell us about your diagnosed
+                condition and general health.
+              </p>
+            </div>
+          </div>
+
+          <div className="form-grid">
+            <label>
+              Height *
+              <input
+                type="number"
+                name="height"
+                min="1"
+                step="0.01"
+                required
+              />
+            </label>
+
+            <label>
+              Weight *
+              <input
+                type="number"
+                name="weight"
+                min="1"
+                step="0.01"
+                required
+              />
+            </label>
+
+            <label>
+              Known Medical Condition *
+              <input
+                type="text"
+                name="medical_condition"
+                required
+              />
+
+              <span className="field-help">
+                Enter the medical condition you
+                have been diagnosed with.
+              </span>
+            </label>
+
+            <label>
+              Date of Diagnosis *
+              <input
+                type="date"
+                name="date_of_diagnosis"
+                required
+              />
+            </label>
+
+            <label>
+              Disease Stage *
+              <select
+                name="disease_stage"
+                defaultValue=""
+                required
+              >
+                <option
+                  value=""
+                  disabled
+                >
+                  Select an option
+                </option>
+
+                <option value="Early">
+                  Early
+                </option>
+
+                <option value="Intermediate">
+                  Intermediate
+                </option>
+
+                <option value="Advanced">
+                  Advanced
+                </option>
+
+                <option value="Unknown">
+                  Unknown
+                </option>
+
+                <option value="Not Applicable">
+                  Not Applicable
+                </option>
+              </select>
+
+              <span className="field-help">
+                Select the current stage or
+                progression of the diagnosed
+                condition. Choose Unknown or Not
+                Applicable when appropriate.
+              </span>
+            </label>
+
+            <label className="full-width">
+              Other Medical Conditions /
+              Comorbidities
+              <textarea
+                name="comorbidities"
+                rows="3"
+              />
+            </label>
+
+            <label className="full-width">
+              Father's Medical Conditions
+              <textarea
+                name="father_medical_conditions"
+                rows="3"
+              />
+            </label>
+
+            <label className="full-width">
+              Mother's Medical Conditions
+              <textarea
+                name="mother_medical_conditions"
+                rows="3"
+              />
+            </label>
+          </div>
+        </section>
+
+        {/* =================================================
+            ADDRESS
+        ================================================= */}
+
+        <section className="form-section">
+          <div className="form-section-heading">
+            <span className="form-step">
+              4
+            </span>
+
+            <div>
+              <h2>Address</h2>
+
+              <p>
+                Your current address information.
+              </p>
+            </div>
+          </div>
+
+          <div className="form-grid">
+            <label>
+              Street Number *
+              <input
+                type="text"
+                name="street_number"
+                required
+              />
+            </label>
+
+            <label>
+              Street Name *
+              <input
+                type="text"
+                name="street_name"
+                required
+              />
+            </label>
+
+            <label>
+              Apartment Number
+              <input
+                type="text"
+                name="apartment_number"
+              />
+            </label>
+
+            <label>
+              City *
+              <input
+                type="text"
+                name="city"
+                required
+              />
+            </label>
+
+            <label>
+              State *
+              <input
+                type="text"
+                name="state"
+                required
+              />
+            </label>
+
+            <label>
+              ZIP Code *
+              <input
+                type="text"
+                name="zip_code"
+                required
+              />
+            </label>
+          </div>
+        </section>
+
+        {/* =================================================
+            INSURANCE
+        ================================================= */}
+
+        <section className="form-section">
+          <div className="form-section-heading">
+            <span className="form-step">
+              5
+            </span>
+
+            <div>
+              <h2>Insurance</h2>
+
+              <p>
+                Optional. This information may
+                eventually help CareCompass improve
+                provider matching.
+              </p>
+            </div>
+          </div>
+
+          <div className="form-grid">
+            <label>
+              Insurance Company
+              <input
+                type="text"
+                name="insurance_company"
+              />
+            </label>
+
+            <label>
+              Plan Type
+              <input
+                type="text"
+                name="plan_type"
+              />
+            </label>
+
+            <label>
+              Group Number
+              <input
+                type="text"
+                name="group_number"
+              />
+            </label>
+          </div>
+        </section>
+
+        {/* =================================================
+            EMERGENCY CONTACT
+        ================================================= */}
+
+        <section className="form-section">
+          <div className="form-section-heading">
+            <span className="form-step">
+              6
+            </span>
+
+            <div>
+              <h2>Emergency Contact</h2>
+
+              <p>
+                Optional.
+              </p>
+            </div>
+          </div>
+
+          <div className="form-grid">
+            <label>
+              Contact Name
+              <input
+                type="text"
+                name="emergency_contact"
+              />
+            </label>
+
+            <label>
+              Relationship
+              <input
+                type="text"
+                name="emergency_relationship"
+              />
+            </label>
+
+            <label>
+              Phone Number
+              <input
+                type="tel"
+                name="emergency_phone_number"
+              />
+            </label>
+          </div>
+        </section>
+
+        {/* =================================================
+            PROVIDER SEARCH
+        ================================================= */}
+
+        <section className="form-section">
+          <div className="form-section-heading">
+            <span className="form-step">
+              7
+            </span>
+
+            <div>
+              <h2>Provider Search</h2>
+
+              <p>
+                Optional. Enter the area where you
+                would prefer CareCompass to look for
+                providers.
+              </p>
+            </div>
+          </div>
+
+          <div className="form-grid">
+            <label className="full-width">
+              Preferred Search Location
+              <input
+                type="text"
+                name="preferred_search_location"
+                placeholder="Example: New York, NY or 10962"
+              />
+            </label>
+          </div>
+        </section>
+
+        {/* =================================================
+            BUTTONS
+        ================================================= */}
+
+        <div className="form-actions">
+          <button
+            type="button"
+            onClick={() => navigate("/")}
+          >
+            Back
+          </button>
+
+          <button
+            type="submit"
+            className="primary-form-button"
+          >
+            Continue to Health Survey
+          </button>
+        </div>
+      </form>
+    </main>
+  );
+}
