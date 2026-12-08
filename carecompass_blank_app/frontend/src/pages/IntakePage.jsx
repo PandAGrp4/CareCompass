@@ -1,10 +1,36 @@
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 export default function IntakePage() {
   const navigate = useNavigate();
+  const [conditions, setConditions] = useState([]);
+  const [conditionStatus, setConditionStatus] = useState("loading");
+  const [conditionRequest, setConditionRequest] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadConditions() {
+      try {
+        const response = await fetch("/api/medical-conditions", { signal: controller.signal });
+        if (!response.ok) throw new Error("Medical conditions unavailable");
+        const { conditions: available } = await response.json();
+        if (!controller.signal.aborted) {
+          setConditions(available);
+          setConditionStatus(available.length ? "ready" : "empty");
+        }
+      } catch {
+        if (!controller.signal.aborted) setConditionStatus("error");
+      }
+    }
+
+    loadConditions();
+    return () => controller.abort();
+  }, [conditionRequest]);
 
   function handleSubmit(event) {
     event.preventDefault();
+    if (conditionStatus !== "ready") return;
 
     const form = event.currentTarget;
 
@@ -361,19 +387,37 @@ export default function IntakePage() {
               />
             </label>
 
-            <label>
-              Known Medical Condition *
-              <input
-                type="text"
-                name="medical_condition"
-                required
-              />
-
-              <span className="field-help">
-                Enter the medical condition you
-                have been diagnosed with.
-              </span>
-            </label>
+            <div>
+              <label>
+                Known Medical Condition *
+                <select
+                  name="medical_condition"
+                  defaultValue=""
+                  disabled={conditionStatus !== "ready"}
+                  required
+                >
+                  <option value="" disabled>
+                    {conditionStatus === "loading" ? "Loading conditions…" : "Select a condition"}
+                  </option>
+                  {conditions.map((condition) => (
+                    <option key={condition} value={condition}>{condition}</option>
+                  ))}
+                </select>
+                <span className="field-help">Choose your diagnosis from the conditions CareCompass supports.</span>
+              </label>
+              {conditionStatus === "empty" && (
+                <p className="field-help" role="status">No medical conditions are currently available.</p>
+              )}
+              {conditionStatus === "error" && (
+                <>
+                  <p className="field-help" role="alert">The medical condition list could not be loaded.</p>
+                  <button type="button" onClick={() => {
+                    setConditionStatus("loading");
+                    setConditionRequest((attempt) => attempt + 1);
+                  }}>Try again</button>
+                </>
+              )}
+            </div>
 
             <label>
               Date of Diagnosis *
@@ -670,6 +714,7 @@ export default function IntakePage() {
 
           <button
             type="submit"
+            disabled={conditionStatus !== "ready"}
             className="primary-form-button"
           >
             Continue to Health Survey

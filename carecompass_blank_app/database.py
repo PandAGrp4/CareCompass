@@ -67,3 +67,35 @@ def get_record_count(specialist: str) -> int:
     if row is None or len(row) != 1 or type(row[0]) is not int or row[0] < 0:
         raise InvalidQueryResult()
     return row[0]
+
+
+def list_medical_conditions() -> list[str]:
+    """Return conditions backed by the research catalog."""
+    # Study subtypes also contain cohort descriptions. Only expose labels
+    # that identify a diagnosis, and consolidate alternate spellings.
+    diabetes_subtypes = {
+        "type 1": "Type 1 diabetes",
+        "type 1 diabetes": "Type 1 diabetes",
+        "type 2": "Type 2 diabetes",
+        "type 2 diabetes": "Type 2 diabetes",
+        "type 2 diabetes (niddm)": "Type 2 diabetes",
+        "diabetic kidney disease": "Diabetic kidney disease",
+    }
+    with get_connection() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT DISTINCT BTRIM(condition_name), BTRIM(condition_subtype)
+                FROM case_studies
+                WHERE NULLIF(BTRIM(condition_name), '') IS NOT NULL
+                """
+            )
+            rows = cursor.fetchall()
+
+    conditions = {condition for condition, _ in rows}
+    for condition, subtype in rows:
+        if condition.casefold() == "diabetes" and subtype:
+            diagnosis = diabetes_subtypes.get(subtype.casefold())
+            if diagnosis:
+                conditions.add(diagnosis)
+    return sorted(conditions, key=str.casefold)

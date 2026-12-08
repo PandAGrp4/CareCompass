@@ -92,6 +92,21 @@ def api_count():
     return jsonify(payload), status_code
 
 
+@app.get("/api/medical-conditions")
+def api_medical_conditions():
+    try:
+        return jsonify(conditions=database.list_medical_conditions())
+    except database.DatabaseNotConfigured:
+        return jsonify(message="The medical condition list is not configured."), 503
+    except psycopg.Error as error:
+        app.logger.error(
+            "Medical condition lookup failed: %s; SQLSTATE=%s",
+            type(error).__name__, error.sqlstate or "unavailable",
+        )
+        return jsonify(message="The medical condition list could not be loaded."), 503
+
+
+
 @app.get("/health")
 def health():
     # Railway can check that the app runs even while database work is pending.
