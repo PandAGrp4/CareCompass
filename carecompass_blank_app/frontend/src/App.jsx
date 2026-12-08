@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   BrowserRouter,
   Route,
@@ -10,6 +11,8 @@ import SurveyPage from "./pages/SurveyPage.jsx";
 import ResultsPage from "./pages/ResultsPage.jsx";
 
 export default function App() {
+  const [surveyResult, setSurveyResult] = useState(null);
+
   return (
     <BrowserRouter>
       <Routes>
@@ -25,13 +28,10 @@ export default function App() {
 
         <Route
           path="/survey"
-          element={<SurveyPage />}
+          element={<SurveyPage onSaved={setSurveyResult} />}
         />
 
-        <Route
-          path="/results"
-          element={<ResultsPage />}
-        />
+        <Route path="/results" element={<ResultsPage surveyResult={surveyResult} />} />
       </Routes>
     </BrowserRouter>
   );

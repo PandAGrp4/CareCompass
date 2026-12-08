@@ -1,6 +1,7 @@
-"""PostgreSQL connection and the one query your teammate needs to supply.
+"""PostgreSQL access for CareCompass.
 
-No tables are created, and nothing is written to the database by this module.
+All values are passed separately from the SQL text and patient creation uses a
+single transaction so a partial intake cannot be committed.
 """
 
 import os
@@ -99,3 +100,119 @@ def list_medical_conditions() -> list[str]:
             if diagnosis:
                 conditions.add(diagnosis)
     return sorted(conditions, key=str.casefold)
+
+
+def create_patient(data: dict) -> int:
+    """Create the user and intake rows atomically and return the new ID."""
+    user_values = (
+        data["last_name"],
+        data["first_name"],
+        data.get("middle_name"),
+        data["phone_number"],
+        data["email_address"],
+        data["street_number"],
+        data.get("apartment_number"),
+        data.get("insurance_company"),
+        data.get("plan_type"),
+        data.get("group_number"),
+        data.get("emergency_contact"),
+        data.get("emergency_relationship"),
+        data.get("emergency_phone_number"),
+        data.get("preferred_search_location"),
+    )
+
+    with get_connection() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO user_database_information (
+                    last_name, first_name, middle_name, phone_number,
+                    email_address, street_number, apartment_number,
+                    insurance_company, plan_type, group_number,
+                    emergency_contact, emergency_relationship,
+                    emergency_phone_number, preferred_search_location
+                )
+                VALUES (
+                    %s, %s, %s, %s, %s, %s, %s,
+                    %s, %s, %s, %s, %s, %s, %s
+                )
+                RETURNING patient_id
+                """,
+                user_values,
+            )
+            patient_id = cursor.fetchone()[0]
+
+            cursor.execute(
+                """
+                INSERT INTO patient_intake_information (
+                    patient_id, date_of_birth, sex_at_birth, race_ethnicity,
+                    height, weight, medical_condition, date_of_diagnosis,
+                    disease_stage, comorbidities, father_medical_conditions,
+                    mother_medical_conditions, street_name, city, state,
+                    zip_code
+                )
+                VALUES (
+                    %s, %s, %s, %s, %s, %s, %s, %s,
+                    %s, %s, %s, %s, %s, %s, %s, %s
+                )
+                """,
+                (
+                    patient_id,
+                    data["date_of_birth"],
+                    data["sex_at_birth"],
+                    data["race_ethnicity"],
+                    data["height"],
+                    data["weight"],
+                    data["medical_condition"],
+                    data["date_of_diagnosis"],
+                    data["disease_stage"],
+                    data.get("comorbidities"),
+                    data.get("father_medical_conditions"),
+                    data.get("mother_medical_conditions"),
+                    data["street_name"],
+                    data["city"],
+                    data["state"],
+                    data["zip_code"],
+                ),
+            )
+
+    return patient_id
+
+
+SURVEY_COLUMNS = (
+    "insulin", "hypertension", "exercise30", "walking_serious", "smoking",
+    "vision_severe", "hearing_status", "slow_foot_sore", "walk_quartermile",
+    "joint_symptom_screen", "right_ankle_symptoms", "left_ankle_symptoms",
+    "right_toe_symptoms", "left_toe_symptoms", "balance_vertigo",
+    "balance_blurred_vision", "balance_unsteady", "balance_lightheaded",
+    "stroke_dx", "kidney_dx", "toothloss", "dental_recency",
+    "fruit_frequency", "fruit_period", "fruit_juice_frequency",
+    "fruit_juice_period", "leafy_salads_frequency", "leafy_salads_period",
+    "fried_potatoes_frequency", "fried_potatoes_period",
+    "other_potatoes_frequency", "other_potatoes_period",
+    "other_vegetables_frequency", "other_vegetables_period",
+)
+
+
+def save_patient_survey(patient_id: int, data: dict) -> None:
+    """Save one health survey for an existing intake record."""
+    with get_connection() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT 1 FROM patient_intake_information WHERE patient_id = %s",
+                (patient_id,),
+            )
+            if cursor.fetchone() is None:
+                raise PatientNotFound(patient_id)
+
+            columns = ", ".join(("patient_id", *SURVEY_COLUMNS))
+            placeholders = ", ".join(["%s"] * (len(SURVEY_COLUMNS) + 1))
+            cursor.execute(
+                f"INSERT INTO patient_health_survey ({columns}) "
+                f"VALUES ({placeholders})",
+                (patient_id, *(data[column] for column in SURVEY_COLUMNS)),
+            )
+
+
+class PatientNotFound(LookupError):
+    """The requested patient intake does not exist."""

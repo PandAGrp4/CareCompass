@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 
 export default function IntakePage() {
   const navigate = useNavigate();
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [conditions, setConditions] = useState([]);
   const [conditionStatus, setConditionStatus] = useState("loading");
   const [conditionRequest, setConditionRequest] = useState(0);
@@ -28,35 +30,42 @@ export default function IntakePage() {
     return () => controller.abort();
   }, [conditionRequest]);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     if (conditionStatus !== "ready") return;
-
     const form = event.currentTarget;
-
-    const selectedRaceEthnicity =
-      form.querySelectorAll(
-        'input[name="race_ethnicity"]:checked',
-      );
+    const formData = new FormData(form);
+    const selectedRaceEthnicity = formData.getAll("race_ethnicity");
 
     if (selectedRaceEthnicity.length === 0) {
-      alert(
-        "Please select at least one Race / Ethnic Background option.",
-      );
-
+      setError("Please select at least one Race / Ethnic Background option.");
       return;
     }
 
-    /*
-      Database saving will be added later.
+    const payload = Object.fromEntries(formData.entries());
+    payload.race_ethnicity = selectedRaceEthnicity;
+    setError("");
+    setSaving(true);
 
-      For now:
-      1. The browser validates required fields.
-      2. We validate Race / Ethnic Background.
-      3. A valid form proceeds to the Health Survey.
-    */
+    try {
+      const response = await fetch("/api/patients", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail = result.errors && Object.values(result.errors)[0];
+        throw new Error(detail || result.message || "The intake could not be saved.");
+      }
 
-    navigate("/survey");
+      sessionStorage.setItem("carecompass_patient_id", String(result.patient_id));
+      navigate("/survey", { state: { patientId: result.patient_id } });
+    } catch (requestError) {
+      setError(requestError.message || "The intake could not be saved. Please try again.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -104,6 +113,7 @@ export default function IntakePage() {
         className="intake-form"
         onSubmit={handleSubmit}
       >
+        {error && <p className="notice error" role="alert">{error}</p>}
         {/* =================================================
             PERSONAL INFORMATION
         ================================================= */}
@@ -714,10 +724,10 @@ export default function IntakePage() {
 
           <button
             type="submit"
-            disabled={conditionStatus !== "ready"}
             className="primary-form-button"
+            disabled={saving || conditionStatus !== "ready"}
           >
-            Continue to Health Survey
+            {saving ? "Saving…" : "Continue to Health Survey"}
           </button>
         </div>
       </form>

@@ -55,6 +55,21 @@ a { color: #245d7c; text-underline-offset: 3px; }
 .notice.error { border-color: #e2c3bd; background: #fff8f6; margin-bottom: 22px; }
 .notice p { margin-top: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.results-page { max-width: 840px; }
+.results-page h1:focus { outline: none; }
+.results-panel { background: white; border: 1px solid #dbe4eb; border-radius: 10px; padding: clamp(18px, 4vw, 28px); margin-bottom: 24px; }
+.results-panel p { margin: 8px 0 0; color: #4a5e6e; }
+.results-page #survey-summary-title { margin-bottom: 12px; }
+.results-panel h3 { margin: 0 0 10px; font-size: 1rem; }
+.care-plan { padding-left: 2rem; margin: 16px 0 28px; }
+.care-plan li::marker { color: #17677b; font-weight: 700; }
+.care-plan strong { display: block; color: #294454; }
+.care-plan li { margin-bottom: 12px; }
+.results-answers { margin: 0; }
+.results-answers div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; padding: 8px 0; border-top: 1px solid #e4ebf0; }
+.results-answers dd { margin: 0; font-weight: 600; color: #294454; }
+.results-action { display: inline-block; padding: 10px 16px; border-radius: 6px; background: #173f58; color: white; font-weight: 600; text-decoration: none; }
+.results-action:hover { background: #245d7c; }
 @media (max-width: 760px) {
   main { padding: 24px 18px 36px; }
   .intro { margin-top: 28px; }

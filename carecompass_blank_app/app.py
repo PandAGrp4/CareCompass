@@ -1,13 +1,16 @@
 """Flask backend for the React app and the fitted clustering demonstration."""
 
+import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory, session
 import psycopg
 
 import database
+from care_plan import build_care_plan
 from cluster_model import get_cluster_results
+from validation import ValidationError, validate_intake, validate_survey
 
 # Local development uses .env; Railway's environment variables take precedence.
 load_dotenv(Path(__file__).with_name(".env"), override=False)
@@ -15,6 +18,11 @@ load_dotenv(Path(__file__).with_name(".env"), override=False)
 FRONTEND_DIST = Path(__file__).parent / "frontend" / "dist"
 
 app = Flask(__name__)
+app.config.update(
+    SECRET_KEY=os.environ.get("CARECOMPASS_SESSION_SECRET"),
+    SESSION_COOKIE_SECURE=bool(os.environ.get("RAILWAY_ENVIRONMENT_ID")),
+    SESSION_COOKIE_SAMESITE="Lax",
+)
 
 
 def run_action(action, specialist=""):
@@ -105,6 +113,60 @@ def api_medical_conditions():
         )
         return jsonify(message="The medical condition list could not be loaded."), 503
 
+
+@app.post("/api/patients")
+def api_create_patient():
+    try:
+        data = validate_intake(request.get_json(silent=True))
+        if data["medical_condition"] not in database.list_medical_conditions():
+            raise ValidationError({
+                "medical_condition": "Select a medical condition from the list.",
+            })
+        if not app.secret_key:
+            app.logger.error("Patient session signing is not configured.")
+            return jsonify(message="Patient intake is not configured."), 503
+        patient_id = database.create_patient(data)
+        session["patient_id"] = patient_id
+        return jsonify(patient_id=str(patient_id)), 201, {"Cache-Control": "no-store"}
+    except ValidationError as error:
+        return jsonify(message="Please correct the intake information.", errors=error.errors), 400
+    except database.DatabaseNotConfigured:
+        return jsonify(message="Patient storage is not configured."), 503
+    except psycopg.Error as error:
+        app.logger.error(
+            "Patient creation failed: %s; SQLSTATE=%s",
+            type(error).__name__, error.sqlstate or "unavailable",
+        )
+        return jsonify(message="The intake could not be saved. Please try again."), 503
+
+
+@app.post("/api/patients/<int:patient_id>/survey")
+def api_save_patient_survey(patient_id):
+    if session.get("patient_id") != patient_id:
+        return jsonify(message="Please complete intake in this browser before submitting the survey."), 403
+    try:
+        data = validate_survey(request.get_json(silent=True))
+        recommendations = build_care_plan(data)
+        database.save_patient_survey(patient_id, data)
+        return (
+            jsonify(patient_id=str(patient_id), status="saved", recommendations=recommendations),
+            201,
+            {"Cache-Control": "no-store"},
+        )
+    except ValidationError as error:
+        return jsonify(message="Please correct the survey responses.", errors=error.errors), 400
+    except database.PatientNotFound:
+        return jsonify(message="Patient record not found. Please complete intake first."), 404
+    except database.DatabaseNotConfigured:
+        return jsonify(message="Patient storage is not configured."), 503
+    except psycopg.errors.UniqueViolation:
+        return jsonify(message="A survey has already been saved for this patient."), 409
+    except psycopg.Error as error:
+        app.logger.error(
+            "Survey save failed: %s; SQLSTATE=%s",
+            type(error).__name__, error.sqlstate or "unavailable",
+        )
+        return jsonify(message="The survey could not be saved. Please try again."), 503
 
 
 @app.get("/health")

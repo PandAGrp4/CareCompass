@@ -13,6 +13,9 @@ import {
     label,
     helpText,
   }) {
+    const [answerType, setAnswerType] = useState("");
+    const unknown = answerType === "not_sure";
+
     return (
       <div className="full-width">
         <label>
@@ -31,19 +34,32 @@ import {
               marginTop: "6px",
             }}
           >
+            <select
+              name={`${name}_answer_type`}
+              value={answerType}
+              onChange={(event) => setAnswerType(event.target.value)}
+              required
+            >
+              <option value="" disabled>Select an option</option>
+              <option value="known">Enter a frequency</option>
+              <option value="not_sure">Not sure</option>
+            </select>
+
             <input
               type="number"
               name={`${name}_frequency`}
               min="0"
               step="0.1"
               placeholder="Number of times"
-              required
+              required={!unknown && answerType === "known"}
+              disabled={unknown || !answerType}
             />
   
             <select
               name={`${name}_period`}
               defaultValue=""
-              required
+              required={!unknown && answerType === "known"}
+              disabled={unknown || !answerType}
             >
               <option
                 value=""
@@ -71,98 +87,83 @@ import {
   }
   
   
-  function YesNoNotSure({
-    name,
-    label,
-    helpText,
-    fullWidth = false,
-  }) {
-    return (
-      <label
-        className={
-          fullWidth
-            ? "full-width"
-            : undefined
-        }
-      >
-        {label} *
-  
-        <select
-          name={name}
-          defaultValue=""
-          required
-        >
-          <option
-            value=""
-            disabled
-          >
-            Select an option
-          </option>
-  
-          <option value="Yes">
-            Yes
-          </option>
-  
-          <option value="No">
-            No
-          </option>
-  
-          <option value="Not sure">
-            Not sure
-          </option>
-        </select>
-  
-        {helpText && (
-          <span className="field-help">
-            {helpText}
-          </span>
-        )}
-      </label>
-    );
-  }
-  
-  
-  export default function SurveyPage() {
+  export default function SurveyPage({ onSaved }) {
     const navigate = useNavigate();
     const location = useLocation();
+    const patientId =
+      location.state?.patientId ||
+      sessionStorage.getItem("carecompass_patient_id");
+    const [error, setError] = useState("");
+    const [saving, setSaving] = useState(false);
   
     const [
       jointSymptoms,
       setJointSymptoms,
     ] = useState("");
   
-    function handleSubmit(event) {
+    async function handleSubmit(event) {
       event.preventDefault();
-  
-      /*
-        The browser has already validated all
-        required survey questions at this point.
-  
-        Work's database implementation will
-        eventually save this survey before this
-        navigation occurs.
-  
-        If a patient_id has been passed into the
-        survey, preserve it for the Results page.
-      */
-  
-      const patientId =
-        location.state?.patientId || null;
-  
-      navigate(
-        "/results",
-        {
-          state: {
-            patientId,
-            recommendations: [],
-          },
-        },
+      if (!patientId) {
+        setError("Patient record not found. Please return to intake and save your information first.");
+        return;
+      }
+
+      const form = event.currentTarget;
+      const formData = new FormData(form);
+      const payload = Object.fromEntries(formData.entries());
+      const nutritionNames = [
+        "fruit", "fruit_juice", "leafy_salads", "fried_potatoes",
+        "other_potatoes", "other_vegetables",
+      ];
+      nutritionNames.forEach((name) => {
+        if (payload[`${name}_answer_type`] === "not_sure") {
+          payload[`${name}_frequency`] = null;
+          payload[`${name}_period`] = null;
+        }
+        delete payload[`${name}_answer_type`];
+      });
+      const answers = Object.fromEntries(
+        Object.entries(payload).map(([name, value]) => {
+          const selected = form.elements.namedItem(name)?.selectedOptions?.[0];
+          const label = value !== null && !name.endsWith("_period")
+            ? selected?.textContent.trim()
+            : undefined;
+          return [name, label ?? value];
+        }),
       );
+
+      setError("");
+      setSaving(true);
+      try {
+        const response = await fetch(`/api/patients/${patientId}/survey`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const detail = result.errors && Object.values(result.errors)[0];
+          throw new Error(detail || result.message || "The survey could not be saved.");
+        }
+        sessionStorage.setItem("carecompass_completed_survey", String(patientId));
+        onSaved({
+          patientId: String(patientId),
+          answers,
+          recommendations: result.recommendations,
+        });
+        navigate("/results", { replace: true });
+      } catch (requestError) {
+        setError(requestError.message || "The survey could not be saved. Please try again.");
+      } finally {
+        setSaving(false);
+      }
     }
   
     return (
       <main className="intake-page">
-        {/* HEADER */}
+        {/* =================================================
+            HEADER
+        ================================================= */}
   
         <header className="page-header">
           <div className="brand">
@@ -182,7 +183,9 @@ import {
         </header>
   
   
-        {/* INTRO */}
+        {/* =================================================
+            INTRO
+        ================================================= */}
   
         <section className="intake-intro">
           <p className="eyebrow">
@@ -212,10 +215,16 @@ import {
           className="intake-form"
           onSubmit={handleSubmit}
         >
-          {/* ================================================
+          {!patientId && (
+            <p className="notice error" role="alert">
+              Patient record not found. Please return to intake first.
+            </p>
+          )}
+          {error && <p className="notice error" role="alert">{error}</p>}
+          {/* =================================================
               SECTION 1
               GENERAL HEALTH
-          ================================================ */}
+          ================================================= */}
   
           <section className="form-section">
             <div className="form-section-heading">
@@ -238,11 +247,39 @@ import {
   
   
             <div className="form-grid">
-              <YesNoNotSure
-                name="insulin"
-                label="Are you currently taking insulin?"
-              />
+              {/* INSULIN */}
+
+              <label>
+                Are you currently taking insulin? *
   
+                <select
+                  name="insulin"
+                  defaultValue=""
+                  required
+                >
+                  <option
+                    value=""
+                    disabled
+                  >
+                    Select an option
+                  </option>
+
+                  <option value="Yes">
+                    Yes
+                  </option>
+
+                  <option value="No">
+                    No
+                  </option>
+
+                  <option value="Not sure">
+                    Not sure
+                  </option>
+                </select>
+              </label>
+
+
+              {/* HYPERTENSION */}
   
               <label>
                 Have you ever been diagnosed with
@@ -283,24 +320,82 @@ import {
   
                 <span className="field-help">
                   Pregnancy-only or borderline-only
-                  high blood pressure is kept
-                  separate from a reported
-                  hypertension diagnosis.
+                  high blood pressure is kept separate
+                  from a reported hypertension
+                  diagnosis.
                 </span>
               </label>
   
   
-              <YesNoNotSure
-                name="exercise30"
-                label="During the past 30 days, have you participated in any physical activity or exercise outside of your regular job?"
-              />
+              {/* EXERCISE */}
   
+              <label>
+                During the past 30 days, have you
+                participated in any physical activity
+                or exercise outside of your regular
+                job? *
   
-              <YesNoNotSure
-                name="walking_serious"
-                label="Do you have serious difficulty walking or climbing stairs?"
-              />
+                <select
+                  name="exercise30"
+                  defaultValue=""
+                  required
+                >
+                  <option
+                    value=""
+                    disabled
+                  >
+                    Select an option
+                  </option>
+
+                  <option value="Yes">
+                    Yes
+                  </option>
+
+                  <option value="No">
+                    No
+                  </option>
   
+                  <option value="Not sure">
+                    Not sure
+                  </option>
+                </select>
+              </label>
+
+
+              {/* SERIOUS WALKING DIFFICULTY */}
+
+              <label>
+                Do you have serious difficulty
+                walking or climbing stairs? *
+
+                <select
+                  name="walking_serious"
+                  defaultValue=""
+                  required
+                >
+                  <option
+                    value=""
+                    disabled
+                  >
+                    Select an option
+                  </option>
+
+                  <option value="Yes">
+                    Yes
+                  </option>
+
+                  <option value="No">
+                    No
+                  </option>
+
+                  <option value="Not sure">
+                    Not sure
+                  </option>
+                </select>
+              </label>
+
+
+              {/* SMOKING */}
   
               <label className="full-width">
                 Which best describes your cigarette
@@ -350,10 +445,10 @@ import {
           </section>
   
   
-          {/* ================================================
+          {/* =================================================
               SECTION 2
               VISION AND HEARING
-          ================================================ */}
+          ================================================= */}
   
           <section className="form-section">
             <div className="form-section-heading">
@@ -376,11 +471,41 @@ import {
   
   
             <div className="form-grid">
-              <YesNoNotSure
-                name="vision_severe"
-                label="Are you blind or do you have serious difficulty seeing, even when wearing glasses?"
-              />
+              {/* VISION */}
+
+              <label>
+                Are you blind or do you have serious
+                difficulty seeing, even when wearing
+                glasses? *
+
+                <select
+                  name="vision_severe"
+                  defaultValue=""
+                  required
+                >
+                  <option
+                    value=""
+                    disabled
+                  >
+                    Select an option
+                  </option>
+
+                  <option value="Yes">
+                    Yes
+                  </option>
   
+                  <option value="No">
+                    No
+                  </option>
+
+                  <option value="Not sure">
+                    Not sure
+                  </option>
+                </select>
+              </label>
+
+
+              {/* HEARING */}
   
               <label>
                 Without using hearing aids, how would
@@ -431,10 +556,10 @@ import {
           </section>
   
   
-          {/* ================================================
+          {/* =================================================
               SECTION 3
-              FOOT HEALTH AND MOBILITY
-          ================================================ */}
+              FOOT AND MOBILITY
+          ================================================= */}
   
           <section className="form-section">
             <div className="form-section-heading">
@@ -456,12 +581,46 @@ import {
   
   
             <div className="form-grid">
-              <YesNoNotSure
-                name="slow_foot_sore"
-                label="Have you ever had a sore or irritation on your foot that took more than four weeks to heal?"
-                helpText="This asks about your lifetime history, not only a current sore."
-              />
+              {/* SLOW HEALING FOOT SORE */}
+
+              <label>
+                Have you ever had a sore or irritation
+                on your foot that took more than four
+                weeks to heal? *
+
+                <select
+                  name="slow_foot_sore"
+                  defaultValue=""
+                  required
+                >
+                  <option
+                    value=""
+                    disabled
+                  >
+                    Select an option
+                  </option>
+
+                  <option value="Yes">
+                    Yes
+                  </option>
+
+                  <option value="No">
+                    No
+                  </option>
   
+                  <option value="Not sure">
+                    Not sure
+                  </option>
+                </select>
+
+                <span className="field-help">
+                  This asks about your lifetime
+                  history, not only a current sore.
+                </span>
+              </label>
+
+
+              {/* QUARTER MILE */}
   
               <label>
                 By yourself and without special
@@ -512,6 +671,8 @@ import {
               </label>
   
   
+              {/* JOINT SCREEN */}
+
               <label className="full-width">
                 During the past 30 days, have you had
                 joint pain, aching, or stiffness? *
@@ -550,35 +711,134 @@ import {
   
               {jointSymptoms === "Yes" && (
                 <>
-                  <YesNoNotSure
-                    name="right_ankle_symptoms"
-                    label="Right ankle symptoms?"
-                  />
-  
-                  <YesNoNotSure
-                    name="left_ankle_symptoms"
-                    label="Left ankle symptoms?"
-                  />
-  
-                  <YesNoNotSure
-                    name="right_toe_symptoms"
-                    label="Right toe symptoms?"
-                  />
-  
-                  <YesNoNotSure
-                    name="left_toe_symptoms"
-                    label="Left toe symptoms?"
-                  />
+                  <label>
+                    Right ankle symptoms? *
+
+                    <select
+                      name="right_ankle_symptoms"
+                      defaultValue=""
+                      required
+                    >
+                      <option
+                        value=""
+                        disabled
+                      >
+                        Select an option
+                      </option>
+
+                      <option value="Yes">
+                        Yes
+                      </option>
+
+                      <option value="No">
+                        No
+                      </option>
+
+                      <option value="Not sure">
+                        Not sure
+                      </option>
+                    </select>
+                  </label>
+
+
+                  <label>
+                    Left ankle symptoms? *
+
+                    <select
+                      name="left_ankle_symptoms"
+                      defaultValue=""
+                      required
+                    >
+                      <option
+                        value=""
+                        disabled
+                      >
+                        Select an option
+                      </option>
+
+                      <option value="Yes">
+                        Yes
+                      </option>
+
+                      <option value="No">
+                        No
+                      </option>
+
+                      <option value="Not sure">
+                        Not sure
+                      </option>
+                    </select>
+                  </label>
+
+
+                  <label>
+                    Right toe symptoms? *
+
+                    <select
+                      name="right_toe_symptoms"
+                      defaultValue=""
+                      required
+                    >
+                      <option
+                        value=""
+                        disabled
+                      >
+                        Select an option
+                      </option>
+
+                      <option value="Yes">
+                        Yes
+                      </option>
+
+                      <option value="No">
+                        No
+                      </option>
+
+                      <option value="Not sure">
+                        Not sure
+                      </option>
+                    </select>
+                  </label>
+
+
+                  <label>
+                    Left toe symptoms? *
+
+                    <select
+                      name="left_toe_symptoms"
+                      defaultValue=""
+                      required
+                    >
+                      <option
+                        value=""
+                        disabled
+                      >
+                        Select an option
+                      </option>
+
+                      <option value="Yes">
+                        Yes
+                      </option>
+
+                      <option value="No">
+                        No
+                      </option>
+
+                      <option value="Not sure">
+                        Not sure
+                      </option>
+                    </select>
+                  </label>
                 </>
               )}
             </div>
           </section>
   
   
-          {/* ================================================
+          {/* =================================================
               SECTION 4
-              BALANCE AND NEUROLOGICAL
-          ================================================ */}
+              NEUROLOGICAL
+          ================================================= */}
   
           <section className="form-section">
             <div className="form-section-heading">
@@ -621,39 +881,164 @@ import {
               </div>
   
   
-              <YesNoNotSure
-                name="balance_vertigo"
-                label="Vertigo or a spinning sensation?"
-              />
+              <label>
+                Vertigo or a spinning sensation? *
   
-              <YesNoNotSure
-                name="balance_blurred_vision"
-                label="Blurred vision when moving your head?"
-              />
+                <select
+                  name="balance_vertigo"
+                  defaultValue=""
+                  required
+                >
+                  <option
+                    value=""
+                    disabled
+                  >
+                    Select an option
+                  </option>
   
-              <YesNoNotSure
-                name="balance_unsteady"
-                label="Feeling unsteady or off balance?"
-              />
+                  <option value="Yes">
+                    Yes
+                  </option>
   
-              <YesNoNotSure
-                name="balance_lightheaded"
-                label="Light-headedness or feeling faint?"
-              />
+                  <option value="No">
+                    No
+                  </option>
   
-              <YesNoNotSure
-                name="stroke_dx"
-                label="Have you ever been told by a health professional that you had a stroke?"
-                fullWidth
-              />
+                  <option value="Not sure">
+                    Not sure
+                  </option>
+                </select>
+              </label>
+
+
+              <label>
+                Blurred vision when moving your head?
+                *
+
+                <select
+                  name="balance_blurred_vision"
+                  defaultValue=""
+                  required
+                >
+                  <option
+                    value=""
+                    disabled
+                  >
+                    Select an option
+                  </option>
+
+                  <option value="Yes">
+                    Yes
+                  </option>
+
+                  <option value="No">
+                    No
+                  </option>
+
+                  <option value="Not sure">
+                    Not sure
+                  </option>
+                </select>
+              </label>
+
+
+              <label>
+                Feeling unsteady or off balance? *
+
+                <select
+                  name="balance_unsteady"
+                  defaultValue=""
+                  required
+                >
+                  <option
+                    value=""
+                    disabled
+                  >
+                    Select an option
+                  </option>
+
+                  <option value="Yes">
+                    Yes
+                  </option>
+
+                  <option value="No">
+                    No
+                  </option>
+
+                  <option value="Not sure">
+                    Not sure
+                  </option>
+                </select>
+              </label>
+
+
+              <label>
+                Light-headedness or feeling faint? *
+
+                <select
+                  name="balance_lightheaded"
+                  defaultValue=""
+                  required
+                >
+                  <option
+                    value=""
+                    disabled
+                  >
+                    Select an option
+                  </option>
+
+                  <option value="Yes">
+                    Yes
+                  </option>
+
+                  <option value="No">
+                    No
+                  </option>
+
+                  <option value="Not sure">
+                    Not sure
+                  </option>
+                </select>
+              </label>
+
+
+              <label className="full-width">
+                Have you ever been told by a health
+                professional that you had a stroke? *
+
+                <select
+                  name="stroke_dx"
+                  defaultValue=""
+                  required
+                >
+                  <option
+                    value=""
+                    disabled
+                  >
+                    Select an option
+                  </option>
+
+                  <option value="Yes">
+                    Yes
+                  </option>
+
+                  <option value="No">
+                    No
+                  </option>
+
+                  <option value="Not sure">
+                    Not sure
+                  </option>
+                </select>
+              </label>
             </div>
           </section>
   
   
-          {/* ================================================
+          {/* =================================================
               SECTION 5
-              KIDNEY HEALTH
-          ================================================ */}
+              KIDNEY
+          ================================================= */}
   
           <section className="form-section">
             <div className="form-section-heading">
@@ -675,20 +1060,49 @@ import {
   
   
             <div className="form-grid">
-              <YesNoNotSure
-                name="kidney_dx"
-                label="Have you ever been told that you have kidney disease?"
-                helpText="Do not count kidney stones, bladder infections, or urinary incontinence as kidney disease for this question."
-                fullWidth
-              />
+              <label className="full-width">
+                Have you ever been told that you have
+                kidney disease? *
+
+                <select
+                  name="kidney_dx"
+                  defaultValue=""
+                  required
+                >
+                  <option
+                    value=""
+                    disabled
+                  >
+                    Select an option
+                  </option>
+
+                  <option value="Yes">
+                    Yes
+                  </option>
+
+                  <option value="No">
+                    No
+                  </option>
+
+                  <option value="Not sure">
+                    Not sure
+                  </option>
+                </select>
+
+                <span className="field-help">
+                  Do not count kidney stones, bladder
+                  infections, or urinary incontinence
+                  as kidney disease for this question.
+                </span>
+              </label>
             </div>
           </section>
   
   
-          {/* ================================================
+          {/* =================================================
               SECTION 6
-              DENTAL HEALTH
-          ================================================ */}
+              DENTAL
+          ================================================= */}
   
           <section className="form-section">
             <div className="form-section-heading">
@@ -710,6 +1124,8 @@ import {
   
   
             <div className="form-grid">
+              {/* TOOTH LOSS */}
+
               <label>
                 How many permanent teeth have been
                 removed because of tooth decay or gum
@@ -755,6 +1171,8 @@ import {
               </label>
   
   
+              {/* DENTAL RECENCY */}
+
               <label>
                 How long has it been since you last
                 visited a dentist or dental clinic for
@@ -801,10 +1219,10 @@ import {
           </section>
   
   
-          {/* ================================================
+          {/* =================================================
               SECTION 7
               NUTRITION
-          ================================================ */}
+          ================================================= */}
   
           <section className="form-section">
             <div className="form-section-heading">
@@ -843,6 +1261,9 @@ import {
                   Enter how many times you usually
                   consumed each item and whether that
                   number is per day, week, or month.
+                  The recommendation system will
+                  convert these responses to an
+                  average daily frequency.
                 </p>
               </div>
   
@@ -853,6 +1274,7 @@ import {
                 helpText="Think about the past 30 days."
               />
   
+
               <FrequencyQuestion
                 name="fruit_juice"
                 label="100% fruit juice"
@@ -891,18 +1313,21 @@ import {
                 helpText="Think about the past 30 days."
               />
   
+
               <FrequencyQuestion
                 name="fried_potatoes"
                 label="Fried potatoes"
                 helpText="Include foods such as french fries or home fries."
               />
   
+
               <FrequencyQuestion
                 name="other_potatoes"
                 label="Other potatoes or sweet potatoes"
                 helpText="Do not include fried potatoes here."
               />
   
+
               <FrequencyQuestion
                 name="other_vegetables"
                 label="Other vegetables"
@@ -912,7 +1337,9 @@ import {
           </section>
   
   
-          {/* FORM ACTIONS */}
+          {/* =================================================
+              FORM ACTIONS
+          ================================================= */}
   
           <div className="form-actions">
             <button
@@ -927,8 +1354,9 @@ import {
             <button
               type="submit"
               className="primary-form-button"
+              disabled={saving || !patientId}
             >
-              View My Results
+              {saving ? "Saving…" : "Complete Health Survey"}
             </button>
           </div>
         </form>

@@ -1,0 +1,108 @@
+import unittest
+from unittest.mock import patch
+
+from app import app
+from tests.test_validation import valid_intake, valid_survey
+
+
+class ApiTests(unittest.TestCase):
+    def setUp(self):
+        config = patch.dict(app.config, TESTING=True, SECRET_KEY="test-only-session-key")
+        config.start()
+        self.addCleanup(config.stop)
+        self.client = app.test_client()
+
+    def set_patient_session(self, patient_id):
+        with self.client.session_transaction() as session:
+            session["patient_id"] = patient_id
+
+    @patch("app.database.list_medical_conditions", return_value=["Diabetes"])
+    @patch("app.database.create_patient", return_value=42)
+    def test_create_patient_returns_generated_id(self, create_patient, _conditions):
+        response = self.client.post("/api/patients", json=valid_intake())
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.get_json(), {"patient_id": "42"})
+        with self.client.session_transaction() as session:
+            self.assertEqual(session["patient_id"], 42)
+        create_patient.assert_called_once()
+
+    @patch("app.database.list_medical_conditions", return_value=["Diabetes"])
+    def test_medical_conditions_returns_catalog(self, _conditions):
+        response = self.client.get("/api/medical-conditions")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"conditions": ["Diabetes"]})
+
+    @patch("app.database.list_medical_conditions", return_value=["Diabetes"])
+    @patch("app.database.create_patient")
+    def test_intake_rejects_conditions_outside_catalog(self, create_patient, _conditions):
+        payload = {**valid_intake(), "medical_condition": "Unsupported condition"}
+        response = self.client.post("/api/patients", json=payload)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("medical_condition", response.get_json()["errors"])
+        create_patient.assert_not_called()
+
+    @patch("app.database.save_patient_survey")
+    def test_survey_is_saved_for_route_patient(self, save_survey):
+        self.set_patient_session(42)
+        payload = valid_survey()
+        payload["fruit_frequency"] = None
+        payload["fruit_period"] = None
+        response = self.client.post("/api/patients/42/survey", json=payload)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.get_json()["patient_id"], "42")
+        self.assertEqual(
+            [card["specialist"] for card in response.get_json()["recommendations"]],
+            ["Primary care provider"],
+        )
+        args = save_survey.call_args.args
+        self.assertEqual(args[0], 42)
+        self.assertIsNone(args[1]["fruit_frequency"])
+
+    @patch("app.database.save_patient_survey")
+    def test_care_plan_orders_matching_specialists_and_explains_each(self, save_survey):
+        self.set_patient_session(42)
+        payload = valid_survey()
+        payload.update(
+            vision_severe="Yes", slow_foot_sore="Yes", kidney_dx="Yes",
+            walking_serious="Yes", walk_quartermile="very", balance_unsteady="Yes",
+            hearing_status="Moderate trouble", toothloss="1-5", dental_recency="never",
+        )
+        response = self.client.post("/api/patients/42/survey", json=payload)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        cards = response.get_json()["recommendations"]
+        self.assertEqual(
+            [card["specialist"] for card in cards],
+            ["Primary care provider", "Eye care professional", "Podiatrist",
+             "Nephrologist", "Physical therapist", "Audiologist", "Dentist"],
+        )
+        self.assertTrue(all(card["why"] and card["role"] and card["next_step"] for card in cards))
+        save_survey.assert_called_once()
+
+    @patch("app.database.save_patient_survey")
+    def test_unknown_answers_do_not_trigger_specialists(self, save_survey):
+        self.set_patient_session(42)
+        payload = valid_survey()
+        for field in ("vision_severe", "hearing_status", "kidney_dx", "slow_foot_sore",
+                      "walking_serious", "walk_quartermile", "balance_unsteady",
+                      "toothloss", "dental_recency"):
+            payload[field] = "Not sure"
+        response = self.client.post("/api/patients/42/survey", json=payload)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(len(response.get_json()["recommendations"]), 1)
+
+    @patch("app.database.save_patient_survey")
+    def test_survey_rejects_other_patient_id(self, save_survey):
+        self.set_patient_session(41)
+        response = self.client.post("/api/patients/42/survey", json=valid_survey())
+        self.assertEqual(response.status_code, 403)
+        save_survey.assert_not_called()
+
+    def test_invalid_json_returns_field_errors(self):
+        response = self.client.post("/api/patients", json={})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("first_name", response.get_json()["errors"])
+
+
+if __name__ == "__main__":
+    unittest.main()
