@@ -376,7 +376,7 @@ export default function IntakePage() {
 
           <div className="form-grid">
             <label>
-              Height *
+              Height(cm) *
               <input
                 type="number"
                 name="height"
@@ -387,7 +387,7 @@ export default function IntakePage() {
             </label>
 
             <label>
-              Weight *
+              Weight(Lbs) *
               <input
                 type="number"
                 name="weight"
