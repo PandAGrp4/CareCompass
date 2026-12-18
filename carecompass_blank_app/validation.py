@@ -1,6 +1,7 @@
 """Request validation for patient intake and health survey payloads."""
 
-from datetime import date
+from calendar import monthrange
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 import re
 
@@ -46,12 +47,31 @@ def _iso_date(value):
     return parsed.isoformat() if parsed <= date.today() else None
 
 
-def _positive_decimal(value):
+MIN_AGE = 20
+MAX_AGE = 79
+
+
+def birth_date_bounds():
+    """Inclusive dates for completed ages 20–79, shared by intake and validation."""
+    today = date.today()
+
+    def years_ago(years):
+        year = today.year - years
+        day = min(today.day, monthrange(year, today.month)[1])
+        return date(year, today.month, day)
+
+    earliest = years_ago(MAX_AGE + 1) + timedelta(days=1)
+    return {"min": earliest.isoformat(), "max": years_ago(MIN_AGE).isoformat()}
+
+
+def _decimal(value, *, allow_zero=False):
     try:
         number = Decimal(str(value))
     except (InvalidOperation, TypeError, ValueError):
         return None
-    return number if number.is_finite() and number > 0 else None
+    if not number.is_finite() or number < 0 or (number == 0 and not allow_zero):
+        return None
+    return number
 
 
 def validate_intake(payload):
@@ -87,6 +107,10 @@ def validate_intake(payload):
     for key in ("date_of_birth", "date_of_diagnosis"):
         if not cleaned[key]:
             errors[key] = "Use a valid date that is not in the future."
+    birth = cleaned["date_of_birth"]
+    bounds = birth_date_bounds()
+    if birth and not bounds["min"] <= birth <= bounds["max"]:
+        errors["date_of_birth"] = f"CareCompass supports ages {MIN_AGE} to {MAX_AGE}."
     if (
         cleaned.get("date_of_birth") and cleaned.get("date_of_diagnosis")
         and cleaned["date_of_diagnosis"] < cleaned["date_of_birth"]
@@ -98,7 +122,7 @@ def validate_intake(payload):
     ):
         errors["email_address"] = "Enter a valid email address."
 
-    if cleaned.get("sex_at_birth") not in {"Female", "Male", "Intersex"}:
+    if cleaned.get("sex_at_birth") not in {"Female", "Male"}:
         errors["sex_at_birth"] = "Choose a valid option."
     if cleaned.get("disease_stage") not in {
         "Early", "Intermediate", "Advanced", "Unknown", "Not Applicable"
@@ -112,7 +136,7 @@ def validate_intake(payload):
         cleaned["race_ethnicity"] = list(dict.fromkeys(races))
 
     for key in ("height", "weight"):
-        cleaned[key] = _positive_decimal(payload.get(key))
+        cleaned[key] = _decimal(payload.get(key))
         if cleaned[key] is None:
             errors[key] = "Enter a number greater than zero."
 
@@ -122,24 +146,24 @@ def validate_intake(payload):
 
 
 SURVEY_CHOICES = {
-    "insulin": {"Yes", "No", "Not sure"},
-    "hypertension": {"Yes", "No", "Pregnancy only", "Borderline only", "Not sure"},
-    "exercise30": {"Yes", "No", "Not sure"},
-    "walking_serious": {"Yes", "No", "Not sure"},
-    "smoking": {"never", "former", "current", "Not sure"},
-    "vision_severe": {"Yes", "No", "Not sure"},
-    "hearing_status": {"Excellent", "Good", "A little trouble", "Moderate trouble", "A lot of trouble", "Deaf", "Not sure"},
-    "slow_foot_sore": {"Yes", "No", "Not sure"},
-    "walk_quartermile": {"none", "little", "somewhat", "very", "cannot", "does_not_do", "Not sure"},
-    "joint_symptom_screen": {"Yes", "No", "Not sure"},
-    "balance_vertigo": {"Yes", "No", "Not sure"},
-    "balance_blurred_vision": {"Yes", "No", "Not sure"},
-    "balance_unsteady": {"Yes", "No", "Not sure"},
-    "balance_lightheaded": {"Yes", "No", "Not sure"},
-    "stroke_dx": {"Yes", "No", "Not sure"},
-    "kidney_dx": {"Yes", "No", "Not sure"},
-    "toothloss": {"none", "1-5", "6+_not_all", "all", "Not sure"},
-    "dental_recency": {"<1_year", "1-<2_years", "2-<5_years", "5+_years", "never", "Not sure"},
+    "insulin": {"Yes", "No"},
+    "hypertension": {"Yes", "No", "Pregnancy only", "Borderline only"},
+    "exercise30": {"Yes", "No"},
+    "walking_serious": {"Yes", "No"},
+    "smoking": {"never", "former", "current"},
+    "vision_severe": {"Yes", "No"},
+    "hearing_status": {"Excellent", "Good", "A little trouble", "Moderate trouble", "A lot of trouble", "Deaf"},
+    "slow_foot_sore": {"Yes", "No"},
+    "walk_quartermile": {"none", "little", "somewhat", "very", "cannot", "does_not_do"},
+    "joint_symptom_screen": {"Yes", "No"},
+    "balance_vertigo": {"Yes", "No"},
+    "balance_blurred_vision": {"Yes", "No"},
+    "balance_unsteady": {"Yes", "No"},
+    "balance_lightheaded": {"Yes", "No"},
+    "stroke_dx": {"Yes", "No"},
+    "kidney_dx": {"Yes", "No"},
+    "toothloss": {"none", "1-5", "6+_not_all", "all"},
+    "dental_recency": {"<1_year", "1-<2_years", "2-<5_years", "5+_years", "never"},
 }
 JOINT_FIELDS = (
     "right_ankle_symptoms", "left_ankle_symptoms",
@@ -166,22 +190,19 @@ def validate_survey(payload):
     joint_yes = cleaned.get("joint_symptom_screen") == "Yes"
     for key in JOINT_FIELDS:
         value = _clean_text(payload.get(key))
-        if joint_yes and value not in {"Yes", "No", "Not sure"}:
+        if joint_yes and value not in {"Yes", "No"}:
             errors[key] = "Choose a valid option."
         cleaned[key] = value if joint_yes else None
 
     for name in NUTRITION_NAMES:
         frequency_key, period_key = f"{name}_frequency", f"{name}_period"
         frequency, period = payload.get(frequency_key), payload.get(period_key)
-        if frequency is None and period is None:
-            cleaned[frequency_key] = cleaned[period_key] = None
-            continue
-        number = _positive_decimal(frequency)
-        if number is None and str(frequency) not in {"0", "0.0"}:
-            errors[frequency_key] = "Enter zero or a positive number, or choose Not sure."
-        if period not in {"day", "week", "month"}:
+        number = _decimal(frequency, allow_zero=True)
+        if number is None:
+            errors[frequency_key] = "Enter zero or a positive number."
+        if period not in ("day", "week", "month"):
             errors[period_key] = "Choose day, week, or month."
-        cleaned[frequency_key] = Decimal("0") if str(frequency) in {"0", "0.0"} else number
+        cleaned[frequency_key] = number
         cleaned[period_key] = period
 
     if errors:

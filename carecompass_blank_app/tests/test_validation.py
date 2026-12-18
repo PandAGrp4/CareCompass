@@ -1,6 +1,12 @@
 import unittest
 
-from validation import ValidationError, validate_intake, validate_survey
+from datetime import date
+from unittest.mock import patch
+
+from validation import (
+    JOINT_FIELDS, NUTRITION_NAMES, SURVEY_CHOICES, ValidationError,
+    birth_date_bounds, validate_intake, validate_survey,
+)
 
 
 def valid_intake():
@@ -49,13 +55,49 @@ class ValidationTests(unittest.TestCase):
         self.assertIn("email_address", caught.exception.errors)
         self.assertIn("race_ethnicity", caught.exception.errors)
 
-    def test_unknown_nutrition_stays_null(self):
+    @patch("validation.date", wraps=date)
+    def test_birthdays_at_both_limits(self, clock):
+        clock.today.return_value = date(2026, 12, 18)
+        for dob in ("1946-12-19", "2006-12-18"):
+            self.assertEqual(validate_intake({**valid_intake(), "date_of_birth": dob})["date_of_birth"], dob)
+        for dob in ("1946-12-18", "2006-12-19"):
+            with self.assertRaises(ValidationError) as caught:
+                validate_intake({**valid_intake(), "date_of_birth": dob})
+            self.assertIn("date_of_birth", caught.exception.errors)
+
+    @patch("validation.date", wraps=date)
+    def test_leap_and_year_end_bounds(self, clock):
+        clock.today.return_value = date(2024, 2, 29)
+        self.assertEqual(birth_date_bounds(), {"min": "1944-03-01", "max": "2004-02-29"})
+        clock.today.return_value = date(2026, 12, 31)
+        self.assertEqual(birth_date_bounds(), {"min": "1947-01-01", "max": "2006-12-31"})
+
+    def test_supported_sex_values(self):
+        for sex in ("Female", "Male"):
+            result = validate_intake({**valid_intake(), "sex_at_birth": sex})
+            self.assertEqual(result["sex_at_birth"], sex)
+
+    def test_every_visible_choice_rejects_unknown(self):
         payload = valid_survey()
-        payload["fruit_frequency"] = None
-        payload["fruit_period"] = None
-        result = validate_survey(payload)
-        self.assertIsNone(result["fruit_frequency"])
-        self.assertIsNone(result["fruit_period"])
+        payload["joint_symptom_screen"] = "Yes"
+        payload.update(dict.fromkeys(JOINT_FIELDS, "No"))
+        validate_survey(payload)
+        for key in (*SURVEY_CHOICES, *JOINT_FIELDS):
+            with self.subTest(field=key):
+                with self.assertRaises(ValidationError) as caught:
+                    validate_survey({**payload, key: "Not sure"})
+                self.assertIn(key, caught.exception.errors)
+
+    def test_unknown_nutrition_is_rejected(self):
+        for name in NUTRITION_NAMES:
+            with self.subTest(food=name):
+                payload = valid_survey()
+                payload[f"{name}_frequency"] = None
+                payload[f"{name}_period"] = None
+                with self.assertRaises(ValidationError) as caught:
+                    validate_survey(payload)
+                self.assertIn(f"{name}_frequency", caught.exception.errors)
+                self.assertIn(f"{name}_period", caught.exception.errors)
 
     def test_nutrition_requires_complete_pair(self):
         payload = valid_survey()

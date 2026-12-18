@@ -1,10 +1,67 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+const monthLabels = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+function range(first, last) {
+  return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+}
+
+function BirthDate({ bounds }) {
+  const [year, setYear] = useState("");
+  const [month, setMonth] = useState("");
+  const [day, setDay] = useState("");
+  const [firstYear, firstMonth, firstDay] = bounds.min.split("-").map(Number);
+  const [lastYear, lastMonth, lastDay] = bounds.max.split("-").map(Number);
+  const monthMin = Number(year) === firstYear ? firstMonth : 1;
+  const monthMax = Number(year) === lastYear ? lastMonth : 12;
+  const dayMin = Number(year) === firstYear && Number(month) === firstMonth ? firstDay : 1;
+  const dayMax = Number(year) === lastYear && Number(month) === lastMonth
+    ? lastDay
+    : new Date(Date.UTC(Number(year), Number(month), 0)).getUTCDate();
+  const isoDate = day ? [year, month.padStart(2, "0"), day.padStart(2, "0")].join("-") : "";
+
+  return (
+    <div role="group" aria-labelledby="birth-label">
+      <div id="birth-label">Date of Birth *</div>
+      <div className="birth-selects">
+        <select aria-label="Birth year" required value={year} onChange={(event) => {
+          setYear(event.target.value);
+          setMonth("");
+          setDay("");
+        }}>
+          <option value="" disabled>Year</option>
+          {range(firstYear, lastYear).reverse().map(y => <option key={y}>{y}</option>)}
+        </select>
+        <select aria-label="Birth month" required disabled={!year} value={month} onChange={(event) => {
+          setMonth(event.target.value);
+          setDay("");
+        }}>
+          <option value="" disabled>Month</option>
+          {year && range(monthMin, monthMax).map(m => (
+            <option key={m} value={m}>{monthLabels[m - 1]}</option>
+          ))}
+        </select>
+        <select aria-label="Birth day" required disabled={!month} value={day}
+          onChange={(event) => setDay(event.target.value)}>
+          <option value="" disabled>Day</option>
+          {month && range(dayMin, dayMax).map(d => <option key={d}>{d}</option>)}
+        </select>
+      </div>
+      <input type="hidden" name="date_of_birth" value={isoDate} />
+      <span className="field-help">CareCompass supports ages 20–79.</span>
+    </div>
+  );
+}
+
 export default function IntakePage() {
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [birthBounds, setBirthBounds] = useState(null);
   const [conditions, setConditions] = useState([]);
   const [conditionStatus, setConditionStatus] = useState("loading");
   const [conditionRequest, setConditionRequest] = useState(0);
@@ -16,8 +73,10 @@ export default function IntakePage() {
       try {
         const response = await fetch("/api/medical-conditions", { signal: controller.signal });
         if (!response.ok) throw new Error("Medical conditions unavailable");
-        const { conditions: available } = await response.json();
+        const { conditions: available, birth_date_bounds: bounds } = await response.json();
+        if (!bounds?.min || !bounds?.max) throw new Error("Birth date limits unavailable");
         if (!controller.signal.aborted) {
+          setBirthBounds(bounds);
           setConditions(available);
           setConditionStatus(available.length ? "ready" : "empty");
         }
@@ -204,42 +263,16 @@ export default function IntakePage() {
           </div>
 
           <div className="form-grid">
+            {birthBounds && <BirthDate bounds={birthBounds} />}
+
             <label>
-              Date of Birth *
-              <input
-                type="date"
-                name="date_of_birth"
-                required
-              />
+              Sex at Birth *
+              <select name="sex_at_birth" defaultValue="" required>
+                <option value="" disabled>Select an option</option>
+                <option value="Female">Female</option>
+                <option value="Male">Male</option>
+              </select>
             </label>
-
-            <label>
-  Sex at Birth *
-  <select
-    name="sex_at_birth"
-    defaultValue=""
-    required
-  >
-    <option
-      value=""
-      disabled
-    >
-      Select an option
-    </option>
-
-    <option value="Female">
-      Female
-    </option>
-
-    <option value="Male">
-      Male
-    </option>
-
-    <option value="Intersex">
-      Intersex
-    </option>
-  </select>
-</label>
 
             <fieldset className="full-width checkbox-group">
               <legend>

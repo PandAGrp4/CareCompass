@@ -89,3 +89,19 @@ a { color: #245d7c; text-underline-offset: 3px; }
   .version-label { font-size: .6875rem; }
 }
 
+.birth-selects, .frequency-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0;
+}
+.frequency-inputs input, .frequency-inputs select {
+  flex: 1 1 140px;
+  min-width: 0;
+  padding: 9px 12px;
+  font: inherit;
+  font-size: .875rem;
+  border: 1px solid #cbd7e1;
+  border-radius: 6px;
+}
+.frequency-inputs select { padding-right: 32px; }

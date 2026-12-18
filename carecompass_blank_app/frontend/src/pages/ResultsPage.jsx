@@ -135,7 +135,7 @@ export default function ResultsPage({ surveyResult }) {
                 <AnswerSection title="Nutrition" rows={Object.entries(nutrition).map(([name, label]) => {
                   const frequency = answers[`${name}_frequency`];
                   const period = answers[`${name}_period`];
-                  return [label, frequency == null ? "Not sure" : `${frequency} per ${period}`];
+                  return [label, `${frequency} per ${period}`];
                 })} />
               </>
             ) : (

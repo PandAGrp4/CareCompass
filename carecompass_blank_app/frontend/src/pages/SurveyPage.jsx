@@ -8,85 +8,32 @@ import {
   } from "react-router-dom";
   
   
-  function FrequencyQuestion({
-    name,
-    label,
-    helpText,
-  }) {
-    const [answerType, setAnswerType] = useState("");
-    const unknown = answerType === "not_sure";
-
+  function FrequencyQuestion({ name, label, helpText }) {
     return (
-      <div className="full-width">
-        <label>
-          {label} *
-  
-          <span className="field-help">
-            {helpText}
-          </span>
-  
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns:
-                "minmax(0, 1fr) minmax(160px, 220px)",
-              gap: "12px",
-              marginTop: "6px",
-            }}
-          >
-            <select
-              name={`${name}_answer_type`}
-              value={answerType}
-              onChange={(event) => setAnswerType(event.target.value)}
-              required
-            >
-              <option value="" disabled>Select an option</option>
-              <option value="known">Enter a frequency</option>
-              <option value="not_sure">Not sure</option>
-            </select>
-
-            <input
-              type="number"
-              name={`${name}_frequency`}
-              min="0"
-              step="0.1"
-              placeholder="Number of times"
-              required={!unknown && answerType === "known"}
-              disabled={unknown || !answerType}
-            />
-  
-            <select
-              name={`${name}_period`}
-              defaultValue=""
-              required={!unknown && answerType === "known"}
-              disabled={unknown || !answerType}
-            >
-              <option
-                value=""
-                disabled
-              >
-                Frequency period
-              </option>
-  
-              <option value="day">
-                Per day
-              </option>
-  
-              <option value="week">
-                Per week
-              </option>
-  
-              <option value="month">
-                Per month
-              </option>
-            </select>
-          </div>
-        </label>
+      <div className="full-width" role="group" aria-labelledby={name + "_label"}>
+        <div id={name + "_label"}>{label} *</div>
+        <span className="field-help">{helpText}</span>
+        <div className="frequency-inputs">
+          <input
+            type="number"
+            name={name + "_frequency"}
+            aria-label={label + " frequency"}
+            min="0"
+            step="0.1"
+            placeholder="Number of times"
+            required
+          />
+          <select name={name + "_period"} aria-label={label + " period"} defaultValue="" required>
+            <option value="" disabled>Frequency period</option>
+            <option value="day">Per day</option>
+            <option value="week">Per week</option>
+            <option value="month">Per month</option>
+          </select>
+        </div>
       </div>
     );
   }
-  
-  
+
   export default function SurveyPage({ onSaved }) {
     const navigate = useNavigate();
     const location = useLocation();
@@ -111,17 +58,6 @@ import {
       const form = event.currentTarget;
       const formData = new FormData(form);
       const payload = Object.fromEntries(formData.entries());
-      const nutritionNames = [
-        "fruit", "fruit_juice", "leafy_salads", "fried_potatoes",
-        "other_potatoes", "other_vegetables",
-      ];
-      nutritionNames.forEach((name) => {
-        if (payload[`${name}_answer_type`] === "not_sure") {
-          payload[`${name}_frequency`] = null;
-          payload[`${name}_period`] = null;
-        }
-        delete payload[`${name}_answer_type`];
-      });
       const answers = Object.fromEntries(
         Object.entries(payload).map(([name, value]) => {
           const selected = form.elements.namedItem(name)?.selectedOptions?.[0];
@@ -204,9 +140,8 @@ import {
           </p>
   
           <p className="required-note">
-            Please answer every question. If you do
-            not know an answer, choose "Not sure"
-            where that option is available.
+            Please answer every question. If you need to check an answer,
+            do so before submitting.
           </p>
         </section>
   
@@ -271,10 +206,6 @@ import {
                   <option value="No">
                     No
                   </option>
-
-                  <option value="Not sure">
-                    Not sure
-                  </option>
                 </select>
               </label>
 
@@ -311,10 +242,6 @@ import {
   
                   <option value="Borderline only">
                     Only told it was borderline
-                  </option>
-  
-                  <option value="Not sure">
-                    Not sure
                   </option>
                 </select>
   
@@ -354,10 +281,6 @@ import {
                   <option value="No">
                     No
                   </option>
-  
-                  <option value="Not sure">
-                    Not sure
-                  </option>
                 </select>
               </label>
 
@@ -386,10 +309,6 @@ import {
 
                   <option value="No">
                     No
-                  </option>
-
-                  <option value="Not sure">
-                    Not sure
                   </option>
                 </select>
               </label>
@@ -429,10 +348,6 @@ import {
                     cigarettes in my lifetime and
                     currently smoke every day or some
                     days
-                  </option>
-  
-                  <option value="Not sure">
-                    Not sure
                   </option>
                 </select>
   
@@ -497,10 +412,6 @@ import {
                   <option value="No">
                     No
                   </option>
-
-                  <option value="Not sure">
-                    Not sure
-                  </option>
                 </select>
               </label>
 
@@ -545,10 +456,6 @@ import {
   
                   <option value="Deaf">
                     Deaf
-                  </option>
-  
-                  <option value="Not sure">
-                    Not sure
                   </option>
                 </select>
               </label>
@@ -607,10 +514,6 @@ import {
                   <option value="No">
                     No
                   </option>
-  
-                  <option value="Not sure">
-                    Not sure
-                  </option>
                 </select>
 
                 <span className="field-help">
@@ -663,10 +566,6 @@ import {
                   <option value="does_not_do">
                     Does not do this activity
                   </option>
-  
-                  <option value="Not sure">
-                    Not sure
-                  </option>
                 </select>
               </label>
   
@@ -701,10 +600,6 @@ import {
                   <option value="No">
                     No
                   </option>
-  
-                  <option value="Not sure">
-                    Not sure
-                  </option>
                 </select>
               </label>
   
@@ -733,10 +628,6 @@ import {
                       <option value="No">
                         No
                       </option>
-
-                      <option value="Not sure">
-                        Not sure
-                      </option>
                     </select>
                   </label>
 
@@ -762,10 +653,6 @@ import {
 
                       <option value="No">
                         No
-                      </option>
-
-                      <option value="Not sure">
-                        Not sure
                       </option>
                     </select>
                   </label>
@@ -793,10 +680,6 @@ import {
                       <option value="No">
                         No
                       </option>
-
-                      <option value="Not sure">
-                        Not sure
-                      </option>
                     </select>
                   </label>
 
@@ -822,10 +705,6 @@ import {
 
                       <option value="No">
                         No
-                      </option>
-
-                      <option value="Not sure">
-                        Not sure
                       </option>
                     </select>
                   </label>
@@ -903,10 +782,6 @@ import {
                   <option value="No">
                     No
                   </option>
-  
-                  <option value="Not sure">
-                    Not sure
-                  </option>
                 </select>
               </label>
 
@@ -934,10 +809,6 @@ import {
                   <option value="No">
                     No
                   </option>
-
-                  <option value="Not sure">
-                    Not sure
-                  </option>
                 </select>
               </label>
 
@@ -963,10 +834,6 @@ import {
 
                   <option value="No">
                     No
-                  </option>
-
-                  <option value="Not sure">
-                    Not sure
                   </option>
                 </select>
               </label>
@@ -994,10 +861,6 @@ import {
                   <option value="No">
                     No
                   </option>
-
-                  <option value="Not sure">
-                    Not sure
-                  </option>
                 </select>
               </label>
 
@@ -1024,10 +887,6 @@ import {
 
                   <option value="No">
                     No
-                  </option>
-
-                  <option value="Not sure">
-                    Not sure
                   </option>
                 </select>
               </label>
@@ -1082,10 +941,6 @@ import {
 
                   <option value="No">
                     No
-                  </option>
-
-                  <option value="Not sure">
-                    Not sure
                   </option>
                 </select>
 
@@ -1158,10 +1013,6 @@ import {
                   <option value="all">
                     All permanent teeth
                   </option>
-  
-                  <option value="Not sure">
-                    Not sure
-                  </option>
                 </select>
   
                 <span className="field-help">
@@ -1209,10 +1060,6 @@ import {
                   <option value="never">
                     Never visited
                   </option>
-  
-                  <option value="Not sure">
-                    Not sure
-                  </option>
                 </select>
               </label>
             </div>
@@ -1238,7 +1085,7 @@ import {
                 <p>
                   Tell us how frequently you consumed
                   these foods during the past 30
-                  days.
+                  days. Enter 0 for any item you did not consume.
                 </p>
               </div>
             </div>

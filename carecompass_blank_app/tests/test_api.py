@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from app import app
+from validation import birth_date_bounds
 from tests.test_validation import valid_intake, valid_survey
 
 
@@ -30,7 +31,9 @@ class ApiTests(unittest.TestCase):
     def test_medical_conditions_returns_catalog(self, _conditions):
         response = self.client.get("/api/medical-conditions")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.get_json(), {"conditions": ["Diabetes"]})
+        self.assertEqual(response.get_json(), {
+            "conditions": ["Diabetes"], "birth_date_bounds": birth_date_bounds(),
+        })
 
     @patch("app.database.list_medical_conditions", return_value=["Diabetes"])
     @patch("app.database.create_patient")
@@ -45,8 +48,7 @@ class ApiTests(unittest.TestCase):
     def test_survey_is_saved_for_route_patient(self, save_survey):
         self.set_patient_session(42)
         payload = valid_survey()
-        payload["fruit_frequency"] = None
-        payload["fruit_period"] = None
+        payload["fruit_frequency"] = "0"
         response = self.client.post("/api/patients/42/survey", json=payload)
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.get_json()["patient_id"], "42")
@@ -56,7 +58,7 @@ class ApiTests(unittest.TestCase):
         )
         args = save_survey.call_args.args
         self.assertEqual(args[0], 42)
-        self.assertIsNone(args[1]["fruit_frequency"])
+        self.assertEqual(args[1]["fruit_frequency"], 0)
 
     @patch("app.database.save_patient_survey")
     def test_care_plan_orders_matching_specialists_and_explains_each(self, save_survey):
@@ -80,7 +82,7 @@ class ApiTests(unittest.TestCase):
         save_survey.assert_called_once()
 
     @patch("app.database.save_patient_survey")
-    def test_unknown_answers_do_not_trigger_specialists(self, save_survey):
+    def test_unknown_answers_are_rejected_before_save(self, save_survey):
         self.set_patient_session(42)
         payload = valid_survey()
         for field in ("vision_severe", "hearing_status", "kidney_dx", "slow_foot_sore",
@@ -88,8 +90,19 @@ class ApiTests(unittest.TestCase):
                       "toothloss", "dental_recency"):
             payload[field] = "Not sure"
         response = self.client.post("/api/patients/42/survey", json=payload)
-        self.assertEqual(response.status_code, 201)
-        self.assertEqual(len(response.get_json()["recommendations"]), 1)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("vision_severe", response.get_json()["errors"])
+        save_survey.assert_not_called()
+
+    @patch("app.database.create_patient")
+    def test_unsupported_intake_is_not_saved(self, create_patient):
+        for field, value in [("date_of_birth", "1900-01-01"), ("sex_at_birth", "Intersex")]:
+            with self.subTest(field=field):
+                payload = {**valid_intake(), field: value}
+                response = self.client.post("/api/patients", json=payload)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(field, response.get_json()["errors"])
+        create_patient.assert_not_called()
 
     @patch("app.database.save_patient_survey")
     def test_survey_rejects_other_patient_id(self, save_survey):

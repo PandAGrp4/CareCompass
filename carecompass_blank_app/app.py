@@ -10,7 +10,7 @@ import psycopg
 import database
 from care_plan import build_care_plan
 from cluster_model import get_cluster_results
-from validation import ValidationError, validate_intake, validate_survey
+from validation import ValidationError, birth_date_bounds, validate_intake, validate_survey
 
 # Local development uses .env; Railway's environment variables take precedence.
 load_dotenv(Path(__file__).with_name(".env"), override=False)
@@ -103,7 +103,10 @@ def api_count():
 @app.get("/api/medical-conditions")
 def api_medical_conditions():
     try:
-        return jsonify(conditions=database.list_medical_conditions())
+        return jsonify(
+            conditions=database.list_medical_conditions(),
+            birth_date_bounds=birth_date_bounds(),
+        ), 200, {"Cache-Control": "no-store"}
     except database.DatabaseNotConfigured:
         return jsonify(message="The medical condition list is not configured."), 503
     except psycopg.Error as error:
@@ -203,4 +206,3 @@ def frontend_files(filename):
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000)
-

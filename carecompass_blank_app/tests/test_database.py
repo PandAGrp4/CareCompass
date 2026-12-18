@@ -65,10 +65,9 @@ class DatabaseTests(unittest.TestCase):
             self.assertIsInstance(values, tuple)
         self.assertNotIn("Jane", connection.test_cursor.calls[0][0])
 
-    def test_survey_null_nutrition_is_bound_as_null(self):
+    def test_survey_zero_nutrition_is_preserved(self):
         payload = valid_survey()
-        payload["fruit_frequency"] = None
-        payload["fruit_period"] = None
+        payload["fruit_frequency"] = "0"
         cleaned = validate_survey(payload)
         connection = FakeConnection([(1,)])
         with patch("database.get_connection", return_value=connection):
@@ -76,8 +75,8 @@ class DatabaseTests(unittest.TestCase):
 
         insert_values = connection.test_cursor.calls[1][1]
         fruit_index = 1 + database.SURVEY_COLUMNS.index("fruit_frequency")
-        self.assertIsNone(insert_values[fruit_index])
-        self.assertIsNone(insert_values[fruit_index + 1])
+        self.assertEqual(insert_values[fruit_index], 0)
+        self.assertEqual(insert_values[fruit_index + 1], "day")
 
 
 if __name__ == "__main__":
