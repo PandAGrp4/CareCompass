@@ -1,6 +1,7 @@
 import unittest
 
 from datetime import date
+from decimal import Decimal
 from unittest.mock import patch
 
 from validation import (
@@ -14,7 +15,8 @@ def valid_intake():
         "first_name": "Jane", "last_name": "Doe", "phone_number": "555-0100",
         "email_address": "jane@example.com", "date_of_birth": "1980-01-02",
         "sex_at_birth": "Female", "race_ethnicity": ["Asian", "White"],
-        "height": "65", "weight": "145", "medical_condition": "Diabetes",
+        "unit_system": "imperial", "height": "65", "weight": "145",
+        "medical_condition": "Diabetes",
         "date_of_diagnosis": "2020-02-03", "disease_stage": "Unknown",
         "street_number": "10", "street_name": "Main St", "city": "Albany",
         "state": "NY", "zip_code": "12207",
@@ -46,6 +48,32 @@ class ValidationTests(unittest.TestCase):
         result = validate_intake(valid_intake())
         self.assertEqual(result["first_name"], "Jane")
         self.assertEqual(result["race_ethnicity"], ["Asian", "White"])
+
+    def test_equivalent_measurements_produce_same_bmi_and_storage_values(self):
+        imperial = validate_intake({**valid_intake(), "height": "70", "weight": "150"})
+        metric = validate_intake({
+            **valid_intake(), "unit_system": "metric", "height": "177.8", "weight": "68.0388555",
+        })
+        for data in (imperial, metric):
+            self.assertEqual(data["height"], Decimal("177.8"))
+            self.assertEqual(data["weight"], Decimal("150"))
+            self.assertEqual(data["bmi"], Decimal("68.0388555") / Decimal("1.778") ** 2)
+
+    def test_metric_bmi_uses_original_weight_without_rounding(self):
+        data = validate_intake({
+            **valid_intake(), "unit_system": "metric", "height": "170", "weight": "70",
+            "bmi": 999,
+        })
+        self.assertEqual(data["bmi"], Decimal("70") / Decimal("1.70") ** 2)
+        self.assertEqual(data["weight"], Decimal("70") / Decimal("0.45359237"))
+
+    def test_invalid_measurements(self):
+        for field in ("height", "weight"):
+            for value in (None, "", "NaN", "Infinity", "0", "-1", "1e999999"):
+                with self.subTest(field=field, value=value):
+                    with self.assertRaises(ValidationError) as caught:
+                        validate_intake({**valid_intake(), field: value})
+                    self.assertIn(field, caught.exception.errors)
 
     def test_intake_rejects_bad_email_and_empty_race(self):
         payload = valid_intake()

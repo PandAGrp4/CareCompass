@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import Measurements from "./Measurements.jsx";
 
 const monthLabels = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -407,29 +408,9 @@ export default function IntakePage() {
             </div>
           </div>
 
+          <Measurements />
+
           <div className="form-grid">
-            <label>
-              Height(cm) *
-              <input
-                type="number"
-                name="height"
-                min="1"
-                step="0.01"
-                required
-              />
-            </label>
-
-            <label>
-              Weight(Lbs) *
-              <input
-                type="number"
-                name="weight"
-                min="1"
-                step="0.01"
-                required
-              />
-            </label>
-
             <div>
               <label>
                 Known Medical Condition *

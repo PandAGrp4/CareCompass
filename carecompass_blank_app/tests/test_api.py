@@ -22,10 +22,24 @@ class ApiTests(unittest.TestCase):
     def test_create_patient_returns_generated_id(self, create_patient, _conditions):
         response = self.client.post("/api/patients", json=valid_intake())
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.get_json(), {"patient_id": "42"})
+        self.assertEqual(response.get_json()["patient_id"], "42")
+        self.assertAlmostEqual(response.get_json()["bmi"], 145 * 0.45359237 / (65 * 0.0254) ** 2)
         with self.client.session_transaction() as session:
             self.assertEqual(session["patient_id"], 42)
         create_patient.assert_called_once()
+
+    @patch("app.database.create_patient")
+    def test_missing_or_unknown_measurement_system_is_not_saved(self, create_patient):
+        for units in (None, "mixed", ""):
+            payload = valid_intake()
+            if units is None:
+                del payload["unit_system"]
+            else:
+                payload["unit_system"] = units
+            response = self.client.post("/api/patients", json=payload)
+            self.assertEqual(response.status_code, 400)
+            self.assertIn("unit_system", response.get_json()["errors"])
+        create_patient.assert_not_called()
 
     @patch("app.database.list_medical_conditions", return_value=["Diabetes"])
     def test_medical_conditions_returns_catalog(self, _conditions):

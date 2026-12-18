@@ -130,7 +130,9 @@ def api_create_patient():
             return jsonify(message="Patient intake is not configured."), 503
         patient_id = database.create_patient(data)
         session["patient_id"] = patient_id
-        return jsonify(patient_id=str(patient_id)), 201, {"Cache-Control": "no-store"}
+        return jsonify(
+            patient_id=str(patient_id), bmi=float(data["bmi"])
+        ), 201, {"Cache-Control": "no-store"}
     except ValidationError as error:
         return jsonify(message="Please correct the intake information.", errors=error.errors), 400
     except database.DatabaseNotConfigured:

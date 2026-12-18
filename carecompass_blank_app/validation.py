@@ -49,6 +49,8 @@ def _iso_date(value):
 
 MIN_AGE = 20
 MAX_AGE = 79
+CM_PER_INCH = Decimal("2.54")
+KG_PER_POUND = Decimal("0.45359237")
 
 
 def birth_date_bounds():
@@ -135,13 +137,26 @@ def validate_intake(payload):
     else:
         cleaned["race_ethnicity"] = list(dict.fromkeys(races))
 
-    for key in ("height", "weight"):
-        cleaned[key] = _decimal(payload.get(key))
-        if cleaned[key] is None:
-            errors[key] = "Enter a number greater than zero."
+    units = payload.get("unit_system")
+    if units not in ("metric", "imperial"):
+        errors["unit_system"] = "Choose Metric or Imperial for your measurements."
+    height = _decimal(payload.get("height"))
+    weight = _decimal(payload.get("weight"))
+    # Guard decimal arithmetic against extreme exponents in direct API requests.
+    if height is None or not Decimal("0.01") <= height < 10000:
+        errors["height"] = "Enter a valid positive height."
+    if weight is None or not Decimal("0.01") <= weight < 10000:
+        errors["weight"] = "Enter a valid positive weight."
 
     if errors:
         raise ValidationError(errors)
+
+    # The intake API accepts cm/kg or total inches/lb. Existing rows use cm/lb.
+    height_cm = height if units == "metric" else height * CM_PER_INCH
+    weight_kg = weight if units == "metric" else weight * KG_PER_POUND
+    cleaned["height"] = height_cm
+    cleaned["weight"] = weight if units == "imperial" else weight / KG_PER_POUND
+    cleaned["bmi"] = weight_kg / (height_cm / 100) ** 2
     return cleaned
 
 
