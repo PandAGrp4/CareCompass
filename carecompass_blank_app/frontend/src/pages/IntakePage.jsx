@@ -11,10 +11,14 @@ function range(first, last) {
   return Array.from({ length: last - first + 1 }, (_, i) => first + i);
 }
 
-function BirthDate({ bounds }) {
+function BirthDate({ bounds, onBirthChange }) {
   const [year, setYear] = useState("");
   const [month, setMonth] = useState("");
   const [day, setDay] = useState("");
+  function updateDay(value) {
+    setDay(value);
+    onBirthChange(value ? [year, month.padStart(2, "0"), value.padStart(2, "0")].join("-") : "");
+  }
   const [firstYear, firstMonth, firstDay] = bounds.min.split("-").map(Number);
   const [lastYear, lastMonth, lastDay] = bounds.max.split("-").map(Number);
   const monthMin = Number(year) === firstYear ? firstMonth : 1;
@@ -32,14 +36,14 @@ function BirthDate({ bounds }) {
         <select aria-label="Birth year" required value={year} onChange={(event) => {
           setYear(event.target.value);
           setMonth("");
-          setDay("");
+          updateDay("");
         }}>
           <option value="" disabled>Year</option>
           {range(firstYear, lastYear).reverse().map(y => <option key={y}>{y}</option>)}
         </select>
         <select aria-label="Birth month" required disabled={!year} value={month} onChange={(event) => {
           setMonth(event.target.value);
-          setDay("");
+          updateDay("");
         }}>
           <option value="" disabled>Month</option>
           {year && range(monthMin, monthMax).map(m => (
@@ -47,7 +51,7 @@ function BirthDate({ bounds }) {
           ))}
         </select>
         <select aria-label="Birth day" required disabled={!month} value={day}
-          onChange={(event) => setDay(event.target.value)}>
+          onChange={(event) => updateDay(event.target.value)}>
           <option value="" disabled>Day</option>
           {month && range(dayMin, dayMax).map(d => <option key={d}>{d}</option>)}
         </select>
@@ -62,10 +66,18 @@ export default function IntakePage() {
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [birthDate, setBirthDate] = useState("");
+  const [pregnancy, setPregnancy] = useState("");
   const [birthBounds, setBirthBounds] = useState(null);
   const [conditions, setConditions] = useState([]);
   const [conditionStatus, setConditionStatus] = useState("loading");
   const [conditionRequest, setConditionRequest] = useState(0);
+
+  const today = birthBounds?.today;
+  const age = birthDate && today
+    ? Number(today.slice(0, 4)) - Number(birthDate.slice(0, 4)) -
+      Number(today.slice(5) < birthDate.slice(5))
+    : null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -264,7 +276,7 @@ export default function IntakePage() {
           </div>
 
           <div className="form-grid">
-            {birthBounds && <BirthDate bounds={birthBounds} />}
+            {birthBounds && <BirthDate bounds={birthBounds} onBirthChange={setBirthDate} />}
 
             <label>
               Sex at Birth *
@@ -408,7 +420,16 @@ export default function IntakePage() {
             </div>
           </div>
 
-          <Measurements />
+          <div className="intake-question">
+            <label htmlFor="pregnancy">Are you currently pregnant? *</label>
+            <select id="pregnancy" name="currently_pregnant" required value={pregnancy}
+              onChange={event => setPregnancy(event.target.value)}>
+              <option value="" disabled>Select an option</option>
+              <option value="No">No</option>
+              <option value="Yes">Yes</option>
+            </select>
+          </div>
+          <Measurements pregnant={pregnancy === "Yes"} />
 
           <div className="form-grid">
             <div>
@@ -443,14 +464,17 @@ export default function IntakePage() {
               )}
             </div>
 
-            <label>
-              Date of Diagnosis *
-              <input
-                type="date"
-                name="date_of_diagnosis"
-                required
-              />
-            </label>
+            <div className="intake-question">
+              <label htmlFor="diagnosis-age">How old were you when first diagnosed with diabetes? *</label>
+              <select id="diagnosis-age" name="age_at_diagnosis" required key={birthDate}
+                disabled={age === null} defaultValue="" aria-describedby="diagnosis-help">
+                <option value="" disabled>{age === null ? "Select your birth date first" : "Select age"}</option>
+                {age !== null && range(0, age).map(value => (
+                  <option key={value} value={value}>{value === 0 ? "Under 1 year" : value}</option>
+                ))}
+              </select>
+              <span id="diagnosis-help">Choose your age in whole years. No exact date is needed.</span>
+            </div>
 
             <label>
               Disease Stage *

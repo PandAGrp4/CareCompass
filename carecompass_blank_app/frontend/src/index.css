@@ -164,3 +164,18 @@ a { color: #245d7c; text-underline-offset: 3px; }
   .imperial-height + label { grid-column: 1 / -1; }
   .bmi-readout { justify-content: center; }
 }
+
+.intake-question {
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  margin: 18px 0;
+}
+.intake-question label { color: #344d5d; font-weight: 600; }
+.intake-question span { flex-basis: 100%; font-size: .875rem; color: #526778; }
+.bmi-readout { max-width: 220px; }
+@media (max-width: 720px) {
+  .bmi-readout { max-width: none; }
+  .intake-question select { width: 100%; }
+}

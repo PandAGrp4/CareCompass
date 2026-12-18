@@ -17,7 +17,7 @@ def valid_intake():
         "sex_at_birth": "Female", "race_ethnicity": ["Asian", "White"],
         "unit_system": "imperial", "height": "65", "weight": "145",
         "medical_condition": "Diabetes",
-        "date_of_diagnosis": "2020-02-03", "disease_stage": "Unknown",
+        "age_at_diagnosis": "18", "currently_pregnant": "No", "disease_stage": "Unknown",
         "street_number": "10", "street_name": "Main St", "city": "Albany",
         "state": "NY", "zip_code": "12207",
     }
@@ -96,9 +96,9 @@ class ValidationTests(unittest.TestCase):
     @patch("validation.date", wraps=date)
     def test_leap_and_year_end_bounds(self, clock):
         clock.today.return_value = date(2024, 2, 29)
-        self.assertEqual(birth_date_bounds(), {"min": "1944-03-01", "max": "2004-02-29"})
+        self.assertEqual(birth_date_bounds(), {"min": "1944-03-01", "max": "2004-02-29", "today": "2024-02-29"})
         clock.today.return_value = date(2026, 12, 31)
-        self.assertEqual(birth_date_bounds(), {"min": "1947-01-01", "max": "2006-12-31"})
+        self.assertEqual(birth_date_bounds(), {"min": "1947-01-01", "max": "2006-12-31", "today": "2026-12-31"})
 
     def test_supported_sex_values(self):
         for sex in ("Female", "Male"):

@@ -4,7 +4,7 @@ const CM_PER_INCH = 2.54;
 const KG_PER_POUND = 0.45359237;
 const display = value => Number(value.toFixed(2)).toString();
 
-export default function Measurements() {
+export default function Measurements({ pregnant }) {
   const [units, setUnits] = useState("imperial");
   const metric = units === "metric";
 
@@ -30,7 +30,7 @@ export default function Measurements() {
   const activeWeight = weight.units === units ? Number(weight.value)
     : metric ? kg : kg / KG_PER_POUND;
   const weightText = weight.units === units ? weight.value : validWeight ? display(activeWeight) : "";
-  const bmi = validHeight && validWeight ? kg / ((heightCm / 100) ** 2) : null;
+  const bmi = !pregnant && validHeight && validWeight ? kg / ((heightCm / 100) ** 2) : null;
 
   return (
     <section className="measurements" aria-label="Height, weight and BMI">
@@ -46,8 +46,11 @@ export default function Measurements() {
         </div>
       </div>
       <input type="hidden" name="unit_system" value={units} />
-      <input type="hidden" name="height" value={validHeight ? (metric ? heightCm : totalInches) : ""} />
-      <input type="hidden" name="weight" value={validWeight ? activeWeight : ""} />
+      {/* Send original measurement units even if the display has been toggled. */}
+      <input type="hidden" name="height_unit" value={fromCm ? "cm" : "in"} />
+      <input type="hidden" name="height" value={validHeight ? (fromCm ? height.cm : totalInches) : ""} />
+      <input type="hidden" name="weight_unit" value={weight.units === "metric" ? "kg" : "lb"} />
+      <input type="hidden" name="weight" value={validWeight ? weight.value : ""} />
       <div className="measure-fields">
         {metric ? (
           <label>Height (cm) *
@@ -72,9 +75,13 @@ export default function Measurements() {
             value={weightText} onChange={e => setWeight({ value: e.target.value, units })} />
         </label>
         <output className="bmi-readout" aria-live="polite" aria-atomic="true">
-          <span>BMI</span>
-          <strong>{Number.isFinite(bmi) ? bmi.toFixed(1) : "—"}</strong>
-          <span>kg/m²</span>
+          {pregnant ? "BMI excluded during pregnancy" : (
+            <>
+              <span>BMI</span>
+              <strong>{Number.isFinite(bmi) ? bmi.toFixed(1) : "—"}</strong>
+              <span>kg/m²</span>
+            </>
+          )}
         </output>
       </div>
     </section>

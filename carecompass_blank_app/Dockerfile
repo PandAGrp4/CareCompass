@@ -6,6 +6,12 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
+FROM python:3.12-slim AS inputs
+WORKDIR /spec
+COPY input_contract.py ./
+COPY ["diabities model/", "./diabities model/"]
+RUN python input_contract.py
+
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -15,7 +21,8 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py database.py validation.py care_plan.py cluster_model.py fitted_model.json demo_records.json ./
+COPY migrate_intake.py input_contract.py model_inputs.py ./
+COPY --from=inputs /spec/input_contract.json ./
 COPY --from=frontend /frontend/dist ./frontend/dist
 
-CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:${PORT:-8000} app:app"]
-
+CMD ["sh", "-c", "python migrate_intake.py && exec gunicorn --bind 0.0.0.0:${PORT:-8000} app:app"]

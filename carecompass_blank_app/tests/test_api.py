@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from app import app
-from validation import birth_date_bounds
+from validation import birth_date_bounds, validate_intake
 from tests.test_validation import valid_intake, valid_survey
 
 
@@ -12,6 +12,11 @@ class ApiTests(unittest.TestCase):
         config.start()
         self.addCleanup(config.stop)
         self.client = app.test_client()
+        context = patch("app.database.get_input_context", return_value=validate_intake({
+            **valid_intake(), "medical_condition": "Type 2 diabetes",
+        }))
+        self.context = context.start()
+        self.addCleanup(context.stop)
 
     def set_patient_session(self, patient_id):
         with self.client.session_transaction() as session:
@@ -66,6 +71,9 @@ class ApiTests(unittest.TestCase):
         response = self.client.post("/api/patients/42/survey", json=payload)
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.get_json()["patient_id"], "42")
+        self.context.assert_called_once_with(42)
+        self.assertEqual(len(response.get_json()["input_readiness"]["prepared"]), 11)
+        self.assertNotIn("scaled", response.get_data(as_text=True))
         self.assertEqual(
             [card["specialist"] for card in response.get_json()["recommendations"]],
             ["Primary care provider"],
@@ -123,6 +131,7 @@ class ApiTests(unittest.TestCase):
         self.set_patient_session(41)
         response = self.client.post("/api/patients/42/survey", json=valid_survey())
         self.assertEqual(response.status_code, 403)
+        self.context.assert_not_called()
         save_survey.assert_not_called()
 
     def test_invalid_json_returns_field_errors(self):

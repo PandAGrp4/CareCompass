@@ -7,6 +7,7 @@ single transaction so a partial intake cannot be committed.
 import os
 
 import psycopg
+from psycopg.rows import dict_row
 
 
 # TEAMMATE TODO: replace the empty string with a query for your ACTUAL schema.
@@ -146,13 +147,15 @@ def create_patient(data: dict) -> int:
                 """
                 INSERT INTO patient_intake_information (
                     patient_id, date_of_birth, sex_at_birth, race_ethnicity,
-                    height, weight, medical_condition, date_of_diagnosis,
+                    height, weight, medical_condition, age_at_diagnosis, date_of_diagnosis,
+                    currently_pregnant, age_at_intake, intake_bmi,
                     disease_stage, comorbidities, father_medical_conditions,
                     mother_medical_conditions, street_name, city, state,
                     zip_code
                 )
                 VALUES (
-                    %s, %s, %s, %s, %s, %s, %s, %s,
+                    %s, %s, %s, %s, %s, %s, %s, %s, NULL,
+                    %s, %s, %s,
                     %s, %s, %s, %s, %s, %s, %s, %s
                 )
                 """,
@@ -164,7 +167,10 @@ def create_patient(data: dict) -> int:
                     data["height"],
                     data["weight"],
                     data["medical_condition"],
-                    data["date_of_diagnosis"],
+                    data["age_at_diagnosis"],
+                    data["currently_pregnant"],
+                    data["age_at_intake"],
+                    data["bmi"],
                     data["disease_stage"],
                     data.get("comorbidities"),
                     data.get("father_medical_conditions"),
@@ -177,6 +183,21 @@ def create_patient(data: dict) -> int:
             )
 
     return patient_id
+
+
+def get_input_context(patient_id: int) -> dict:
+    """Load only the intake values needed to prepare the signed-in patient's survey."""
+    with get_connection() as connection:
+        with connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute("""
+                SELECT medical_condition, age_at_intake, age_at_diagnosis,
+                       sex_at_birth, currently_pregnant, intake_bmi AS bmi
+                FROM patient_intake_information WHERE patient_id = %s
+            """, (patient_id,))
+            intake = cursor.fetchone()
+            if intake is None:
+                raise PatientNotFound(patient_id)
+            return intake
 
 
 SURVEY_COLUMNS = (

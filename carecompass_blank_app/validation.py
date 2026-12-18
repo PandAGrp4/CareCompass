@@ -15,7 +15,7 @@ class ValidationError(ValueError):
 INTAKE_REQUIRED = (
     "first_name", "last_name", "phone_number", "email_address",
     "date_of_birth", "sex_at_birth", "race_ethnicity", "height", "weight",
-    "medical_condition", "date_of_diagnosis", "disease_stage",
+    "medical_condition", "currently_pregnant", "disease_stage",
     "street_number", "street_name", "city", "state", "zip_code",
 )
 INTAKE_OPTIONAL = (
@@ -63,7 +63,7 @@ def birth_date_bounds():
         return date(year, today.month, day)
 
     earliest = years_ago(MAX_AGE + 1) + timedelta(days=1)
-    return {"min": earliest.isoformat(), "max": years_ago(MIN_AGE).isoformat()}
+    return {"min": earliest.isoformat(), "max": years_ago(MIN_AGE).isoformat(), "today": today.isoformat()}
 
 
 def _decimal(value, *, allow_zero=False):
@@ -105,19 +105,27 @@ def validate_intake(payload):
             errors[key] = f"Use {maximum} characters or fewer."
 
     cleaned["date_of_birth"] = _iso_date(payload.get("date_of_birth"))
-    cleaned["date_of_diagnosis"] = _iso_date(payload.get("date_of_diagnosis"))
-    for key in ("date_of_birth", "date_of_diagnosis"):
-        if not cleaned[key]:
-            errors[key] = "Use a valid date that is not in the future."
     birth = cleaned["date_of_birth"]
     bounds = birth_date_bounds()
-    if birth and not bounds["min"] <= birth <= bounds["max"]:
+    if not birth or not bounds["min"] <= birth <= bounds["max"]:
         errors["date_of_birth"] = f"CareCompass supports ages {MIN_AGE} to {MAX_AGE}."
-    if (
-        cleaned.get("date_of_birth") and cleaned.get("date_of_diagnosis")
-        and cleaned["date_of_diagnosis"] < cleaned["date_of_birth"]
-    ):
-        errors["date_of_diagnosis"] = "Date of diagnosis cannot be before date of birth."
+    else:
+        dob = date.fromisoformat(birth)
+        today = date.today()
+        cleaned["age_at_intake"] = today.year - dob.year - (
+            (today.month, today.day) < (dob.month, dob.day)
+        )
+
+    diagnosis = str(payload.get("age_at_diagnosis", "")).strip()
+    if not re.fullmatch(r"[0-9]{1,2}", diagnosis) or int(diagnosis) > cleaned.get("age_at_intake", MAX_AGE):
+        errors["age_at_diagnosis"] = "Enter a whole number from 0 to your current age."
+    else:
+        cleaned["age_at_diagnosis"] = int(diagnosis)
+
+    if cleaned["currently_pregnant"] not in {"Yes", "No"}:
+        errors["currently_pregnant"] = "Please answer the current pregnancy question."
+    else:
+        cleaned["currently_pregnant"] = cleaned["currently_pregnant"] == "Yes"
 
     if cleaned.get("email_address") and not re.fullmatch(
         r"[^@\s]+@[^@\s]+\.[^@\s]+", cleaned["email_address"]
@@ -140,6 +148,12 @@ def validate_intake(payload):
     units = payload.get("unit_system")
     if units not in ("metric", "imperial"):
         errors["unit_system"] = "Choose Metric or Imperial for your measurements."
+    # A unit toggle can leave the last edit of each measurement in different units.
+    # Convert the original inputs here, before any browser display rounding.
+    height_unit = payload.get("height_unit", "cm" if units == "metric" else "in")
+    weight_unit = payload.get("weight_unit", "kg" if units == "metric" else "lb")
+    if height_unit not in ("cm", "in") or weight_unit not in ("kg", "lb"):
+        errors["unit_system"] = "Choose valid height and weight units."
     height = _decimal(payload.get("height"))
     weight = _decimal(payload.get("weight"))
     # Guard decimal arithmetic against extreme exponents in direct API requests.
@@ -151,12 +165,12 @@ def validate_intake(payload):
     if errors:
         raise ValidationError(errors)
 
-    # The intake API accepts cm/kg or total inches/lb. Existing rows use cm/lb.
-    height_cm = height if units == "metric" else height * CM_PER_INCH
-    weight_kg = weight if units == "metric" else weight * KG_PER_POUND
+    # Existing database rows use centimeters and pounds.
+    height_cm = height if height_unit == "cm" else height * CM_PER_INCH
+    weight_kg = weight if weight_unit == "kg" else weight * KG_PER_POUND
     cleaned["height"] = height_cm
-    cleaned["weight"] = weight if units == "imperial" else weight / KG_PER_POUND
-    cleaned["bmi"] = weight_kg / (height_cm / 100) ** 2
+    cleaned["weight"] = weight if weight_unit == "lb" else weight / KG_PER_POUND
+    cleaned["bmi"] = None if cleaned["currently_pregnant"] else weight_kg / (height_cm / 100) ** 2
     return cleaned
 
 
@@ -213,7 +227,7 @@ def validate_survey(payload):
         frequency_key, period_key = f"{name}_frequency", f"{name}_period"
         frequency, period = payload.get(frequency_key), payload.get(period_key)
         number = _decimal(frequency, allow_zero=True)
-        if number is None:
+        if number is None or (number and abs(number.adjusted()) > 20):
             errors[frequency_key] = "Enter zero or a positive number."
         if period not in ("day", "week", "month"):
             errors[period_key] = "Choose day, week, or month."

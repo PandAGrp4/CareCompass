@@ -9,6 +9,7 @@ import psycopg
 
 import database
 from care_plan import build_care_plan
+from model_inputs import prepare_inputs
 from cluster_model import get_cluster_results
 from validation import ValidationError, birth_date_bounds, validate_intake, validate_survey
 
@@ -131,7 +132,7 @@ def api_create_patient():
         patient_id = database.create_patient(data)
         session["patient_id"] = patient_id
         return jsonify(
-            patient_id=str(patient_id), bmi=float(data["bmi"])
+            patient_id=str(patient_id), bmi=float(data["bmi"]) if data["bmi"] is not None else None
         ), 201, {"Cache-Control": "no-store"}
     except ValidationError as error:
         return jsonify(message="Please correct the intake information.", errors=error.errors), 400
@@ -151,10 +152,19 @@ def api_save_patient_survey(patient_id):
         return jsonify(message="Please complete intake in this browser before submitting the survey."), 403
     try:
         data = validate_survey(request.get_json(silent=True))
+        intake = database.get_input_context(patient_id)
+        inputs = prepare_inputs(intake, data)
+        # Keep the model vectors on the server. Recommendations still use survey rules.
+        readiness = {
+            "version": inputs["version"],
+            "prepared": list(inputs["prepared"]),
+            "skipped": inputs["skipped"],
+        }
         recommendations = build_care_plan(data)
         database.save_patient_survey(patient_id, data)
         return (
-            jsonify(patient_id=str(patient_id), status="saved", recommendations=recommendations),
+            jsonify(patient_id=str(patient_id), status="saved", recommendations=recommendations,
+                    input_readiness=readiness),
             201,
             {"Cache-Control": "no-store"},
         )
