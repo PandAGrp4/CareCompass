@@ -1,4 +1,5 @@
 import {
+    useEffect,
     useState,
   } from "react";
   
@@ -34,6 +35,21 @@ import {
     );
   }
 
+  function sectionIsValid(section) {
+    const fields = section.querySelectorAll("input, select, textarea");
+
+    for (const field of fields) {
+      if (field.type === "hidden" || field.disabled) continue;
+
+      if (!field.checkValidity()) {
+        field.reportValidity();
+        return false;
+      }
+    }
+
+    return true;
+  }
+
   export default function SurveyPage({ onSaved }) {
     const navigate = useNavigate();
     const location = useLocation();
@@ -47,15 +63,59 @@ import {
       jointSymptoms,
       setJointSymptoms,
     ] = useState("");
+    const [step, setStep] = useState(0);
+
+    useEffect(() => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }, [step]);
+
+    function goBack() {
+      if (step === 0) {
+        navigate("/intake");
+        return;
+      }
+
+      setError("");
+      setStep((current) => current - 1);
+    }
+
+    function goNext() {
+      const form = document.querySelector(".intake-form");
+      const section = form?.querySelectorAll(".form-section")[step];
+
+      if (!section || !sectionIsValid(section)) return;
+
+      setError("");
+      setStep((current) => current + 1);
+    }
   
     async function handleSubmit(event) {
       event.preventDefault();
+      const form = event.currentTarget;
+      const sections = [...form.querySelectorAll(".form-section")];
+
+      for (let index = 0; index < sections.length; index += 1) {
+        const section = sections[index];
+        const wasHidden = section.hidden;
+        section.hidden = false;
+        const invalidField = [...section.querySelectorAll("input, select, textarea")].find(
+          (field) => field.type !== "hidden" && !field.disabled && !field.checkValidity(),
+        );
+        section.hidden = wasHidden;
+
+        if (invalidField) {
+          setStep(index);
+          setError("");
+          requestAnimationFrame(() => invalidField.reportValidity());
+          return;
+        }
+      }
+
       if (!patientId) {
         setError("Patient record not found. Please return to intake and save your information first.");
         return;
       }
 
-      const form = event.currentTarget;
       const formData = new FormData(form);
       const payload = Object.fromEntries(formData.entries());
       const answers = Object.fromEntries(
@@ -161,23 +221,15 @@ import {
               GENERAL HEALTH
           ================================================= */}
   
-          <section className="form-section">
+          <section className="form-section" hidden={step !== 0}>
             <div className="form-section-heading">
-              <span className="form-step">
-                1
-              </span>
-  
-              <div>
-                <h2>
-                  General Health
-                </h2>
-  
-                <p>
-                  Questions about treatments,
-                  diagnoses, smoking, and physical
-                  activity.
-                </p>
-              </div>
+              <h2>1. General Health</h2>
+
+              <p>
+                Questions about treatments,
+                diagnoses, smoking, and physical
+                activity.
+              </p>
             </div>
   
   
@@ -365,23 +417,15 @@ import {
               VISION AND HEARING
           ================================================= */}
   
-          <section className="form-section">
+          <section className="form-section" hidden={step !== 1}>
             <div className="form-section-heading">
-              <span className="form-step">
-                2
-              </span>
-  
-              <div>
-                <h2>
-                  Vision & Hearing
-                </h2>
-  
-                <p>
-                  Questions used by the eye-care and
-                  hearing-care portions of the
-                  recommendation system.
-                </p>
-              </div>
+              <h2>2. Vision & Hearing</h2>
+
+              <p>
+                Questions used by the eye-care and
+                hearing-care portions of the
+                recommendation system.
+              </p>
             </div>
   
   
@@ -468,22 +512,14 @@ import {
               FOOT AND MOBILITY
           ================================================= */}
   
-          <section className="form-section">
+          <section className="form-section" hidden={step !== 2}>
             <div className="form-section-heading">
-              <span className="form-step">
-                3
-              </span>
-  
-              <div>
-                <h2>
-                  Foot Health & Mobility
-                </h2>
-  
-                <p>
-                  Questions about foot health, joint
-                  symptoms, and walking ability.
-                </p>
-              </div>
+              <h2>3. Foot Health & Mobility</h2>
+
+              <p>
+                Questions about foot health, joint
+                symptoms, and walking ability.
+              </p>
             </div>
   
   
@@ -719,22 +755,14 @@ import {
               NEUROLOGICAL
           ================================================= */}
   
-          <section className="form-section">
+          <section className="form-section" hidden={step !== 3}>
             <div className="form-section-heading">
-              <span className="form-step">
-                4
-              </span>
-  
-              <div>
-                <h2>
-                  Balance & Neurological History
-                </h2>
-  
-                <p>
-                  Questions about balance-related
-                  symptoms and stroke history.
-                </p>
-              </div>
+              <h2>4. Balance & Neurological History</h2>
+
+              <p>
+                Questions about balance-related
+                symptoms and stroke history.
+              </p>
             </div>
   
   
@@ -899,22 +927,14 @@ import {
               KIDNEY
           ================================================= */}
   
-          <section className="form-section">
+          <section className="form-section" hidden={step !== 4}>
             <div className="form-section-heading">
-              <span className="form-step">
-                5
-              </span>
-  
-              <div>
-                <h2>
-                  Kidney Health
-                </h2>
-  
-                <p>
-                  Kidney-disease history used by the
-                  renal-care portion of the model.
-                </p>
-              </div>
+              <h2>5. Kidney Health</h2>
+
+              <p>
+                Kidney-disease history used by the
+                renal-care portion of the model.
+              </p>
             </div>
   
   
@@ -959,22 +979,14 @@ import {
               DENTAL
           ================================================= */}
   
-          <section className="form-section">
+          <section className="form-section" hidden={step !== 5}>
             <div className="form-section-heading">
-              <span className="form-step">
-                6
-              </span>
-  
-              <div>
-                <h2>
-                  Dental Health
-                </h2>
-  
-                <p>
-                  Questions about permanent tooth
-                  loss and dental-care history.
-                </p>
-              </div>
+              <h2>6. Dental Health</h2>
+
+              <p>
+                Questions about permanent tooth
+                loss and dental-care history.
+              </p>
             </div>
   
   
@@ -1071,23 +1083,15 @@ import {
               NUTRITION
           ================================================= */}
   
-          <section className="form-section">
+          <section className="form-section" hidden={step !== 6}>
             <div className="form-section-heading">
-              <span className="form-step">
-                7
-              </span>
-  
-              <div>
-                <h2>
-                  Nutrition
-                </h2>
-  
-                <p>
-                  Tell us how frequently you consumed
-                  these foods during the past 30
-                  days. Enter 0 for any item you did not consume.
-                </p>
-              </div>
+              <h2>7. Nutrition</h2>
+
+              <p>
+                Tell us how frequently you consumed
+                these foods during the past 30
+                days. Enter 0 for any item you did not consume.
+              </p>
             </div>
   
   
@@ -1191,20 +1195,28 @@ import {
           <div className="form-actions">
             <button
               type="button"
-              onClick={() =>
-                navigate("/intake")
-              }
+              onClick={goBack}
             >
-              Back to Intake
+              Back
             </button>
-  
-            <button
-              type="submit"
-              className="primary-form-button"
-              disabled={saving || !patientId}
-            >
-              {saving ? "Saving…" : "Complete Health Survey"}
-            </button>
+
+            {step < 6 ? (
+              <button
+                type="button"
+                className="primary-form-button"
+                onClick={goNext}
+              >
+                Next
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className="primary-form-button"
+                disabled={saving || !patientId}
+              >
+                {saving ? "Saving…" : "Complete Health Survey"}
+              </button>
+            )}
           </div>
         </form>
       </main>

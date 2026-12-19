@@ -103,19 +103,26 @@ def api_count():
 
 @app.get("/api/medical-conditions")
 def api_medical_conditions():
+    bounds = birth_date_bounds()
     try:
-        return jsonify(
-            conditions=database.list_medical_conditions(),
-            birth_date_bounds=birth_date_bounds(),
-        ), 200, {"Cache-Control": "no-store"}
+        conditions = database.list_medical_conditions()
     except database.DatabaseNotConfigured:
-        return jsonify(message="The medical condition list is not configured."), 503
+        conditions = database.fallback_medical_conditions()
     except psycopg.Error as error:
         app.logger.error(
             "Medical condition lookup failed: %s; SQLSTATE=%s",
             type(error).__name__, error.sqlstate or "unavailable",
         )
-        return jsonify(message="The medical condition list could not be loaded."), 503
+        return jsonify(
+            message="The medical condition list could not be loaded.",
+            conditions=database.fallback_medical_conditions(),
+            birth_date_bounds=bounds,
+        ), 200, {"Cache-Control": "no-store"}
+
+    return jsonify(
+        conditions=conditions,
+        birth_date_bounds=bounds,
+    ), 200, {"Cache-Control": "no-store"}
 
 
 @app.post("/api/patients")
@@ -137,7 +144,7 @@ def api_create_patient():
     except ValidationError as error:
         return jsonify(message="Please correct the intake information.", errors=error.errors), 400
     except database.DatabaseNotConfigured:
-        return jsonify(message="Patient storage is not configured."), 503
+        return jsonify(message="CareCompass can't save this yet because the patient database is not connected."), 503
     except psycopg.Error as error:
         app.logger.error(
             "Patient creation failed: %s; SQLSTATE=%s",
@@ -173,7 +180,7 @@ def api_save_patient_survey(patient_id):
     except database.PatientNotFound:
         return jsonify(message="Patient record not found. Please complete intake first."), 404
     except database.DatabaseNotConfigured:
-        return jsonify(message="Patient storage is not configured."), 503
+        return jsonify(message="CareCompass can't save this yet because the patient database is not connected."), 503
     except psycopg.errors.UniqueViolation:
         return jsonify(message="A survey has already been saved for this patient."), 409
     except psycopg.Error as error:

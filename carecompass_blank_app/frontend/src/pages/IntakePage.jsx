@@ -11,14 +11,70 @@ function range(first, last) {
   return Array.from({ length: last - first + 1 }, (_, i) => first + i);
 }
 
+const FALLBACK_CONDITIONS = [
+  "Diabetes",
+  "Diabetic kidney disease",
+  "Type 1 diabetes",
+  "Type 2 diabetes",
+];
+
+function isoDate(date) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function localBirthBounds() {
+  const today = new Date();
+
+  function yearsAgo(years) {
+    const year = today.getFullYear() - years;
+    const month = today.getMonth();
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    return new Date(year, month, Math.min(today.getDate(), lastDay));
+  }
+
+  const earliest = yearsAgo(80);
+  earliest.setDate(earliest.getDate() + 1);
+
+  return {
+    min: isoDate(earliest),
+    max: isoDate(yearsAgo(20)),
+    today: isoDate(today),
+  };
+}
+
+function splitStreetAddress(value) {
+  const trimmed = value.trim().replace(/\s+/g, " ");
+  if (!trimmed) return { number: "", name: "" };
+
+  const [first, ...rest] = trimmed.split(" ");
+  if (rest.length > 0 && /\d/.test(first)) {
+    return { number: first.slice(0, 20), name: rest.join(" ") };
+  }
+
+  return { number: trimmed.slice(0, 20), name: trimmed };
+}
+
+function sectionIsValid(section) {
+  const fields = section.querySelectorAll("input, select, textarea");
+
+  for (const field of fields) {
+    if (field.type === "hidden" || field.disabled) continue;
+
+    if (!field.checkValidity()) {
+      field.reportValidity();
+      return false;
+    }
+  }
+
+  return true;
+}
+
 function BirthDate({ bounds, onBirthChange }) {
   const [year, setYear] = useState("");
   const [month, setMonth] = useState("");
   const [day, setDay] = useState("");
-  function updateDay(value) {
-    setDay(value);
-    onBirthChange(value ? [year, month.padStart(2, "0"), value.padStart(2, "0")].join("-") : "");
-  }
   const [firstYear, firstMonth, firstDay] = bounds.min.split("-").map(Number);
   const [lastYear, lastMonth, lastDay] = bounds.max.split("-").map(Number);
   const monthMin = Number(year) === firstYear ? firstMonth : 1;
@@ -27,7 +83,13 @@ function BirthDate({ bounds, onBirthChange }) {
   const dayMax = Number(year) === lastYear && Number(month) === lastMonth
     ? lastDay
     : new Date(Date.UTC(Number(year), Number(month), 0)).getUTCDate();
-  const isoDate = day ? [year, month.padStart(2, "0"), day.padStart(2, "0")].join("-") : "";
+  const isoDate = year && month && day
+    ? [year, String(month).padStart(2, "0"), String(day).padStart(2, "0")].join("-")
+    : "";
+
+  useEffect(() => {
+    onBirthChange(isoDate);
+  }, [isoDate, onBirthChange]);
 
   return (
     <div role="group" aria-labelledby="birth-label">
@@ -36,14 +98,14 @@ function BirthDate({ bounds, onBirthChange }) {
         <select aria-label="Birth year" required value={year} onChange={(event) => {
           setYear(event.target.value);
           setMonth("");
-          updateDay("");
+          setDay("");
         }}>
           <option value="" disabled>Year</option>
           {range(firstYear, lastYear).reverse().map(y => <option key={y}>{y}</option>)}
         </select>
         <select aria-label="Birth month" required disabled={!year} value={month} onChange={(event) => {
           setMonth(event.target.value);
-          updateDay("");
+          setDay("");
         }}>
           <option value="" disabled>Month</option>
           {year && range(monthMin, monthMax).map(m => (
@@ -51,7 +113,7 @@ function BirthDate({ bounds, onBirthChange }) {
           ))}
         </select>
         <select aria-label="Birth day" required disabled={!month} value={day}
-          onChange={(event) => updateDay(event.target.value)}>
+          onChange={(event) => setDay(event.target.value)}>
           <option value="" disabled>Day</option>
           {month && range(dayMin, dayMax).map(d => <option key={d}>{d}</option>)}
         </select>
@@ -72,6 +134,9 @@ export default function IntakePage() {
   const [conditions, setConditions] = useState([]);
   const [conditionStatus, setConditionStatus] = useState("loading");
   const [conditionRequest, setConditionRequest] = useState(0);
+  const [step, setStep] = useState(0);
+  const [streetAddress, setStreetAddress] = useState("");
+  const streetParts = splitStreetAddress(streetAddress);
 
   const today = birthBounds?.today;
   const age = birthDate && today
@@ -85,16 +150,27 @@ export default function IntakePage() {
     async function loadConditions() {
       try {
         const response = await fetch("/api/medical-conditions", { signal: controller.signal });
-        if (!response.ok) throw new Error("Medical conditions unavailable");
-        const { conditions: available, birth_date_bounds: bounds } = await response.json();
-        if (!bounds?.min || !bounds?.max) throw new Error("Birth date limits unavailable");
+        const payload = await response.json().catch(() => ({}));
+        const bounds = payload.birth_date_bounds?.min
+          ? payload.birth_date_bounds
+          : localBirthBounds();
+        const available = Array.isArray(payload.conditions) && payload.conditions.length
+          ? payload.conditions
+          : FALLBACK_CONDITIONS;
+        if (!response.ok && !payload.birth_date_bounds && !payload.conditions) {
+          throw new Error("Medical conditions unavailable");
+        }
         if (!controller.signal.aborted) {
           setBirthBounds(bounds);
           setConditions(available);
-          setConditionStatus(available.length ? "ready" : "empty");
+          setConditionStatus("ready");
         }
       } catch {
-        if (!controller.signal.aborted) setConditionStatus("error");
+        if (!controller.signal.aborted) {
+          setBirthBounds(localBirthBounds());
+          setConditions(FALLBACK_CONDITIONS);
+          setConditionStatus("ready");
+        }
       }
     }
 
@@ -102,10 +178,65 @@ export default function IntakePage() {
     return () => controller.abort();
   }, [conditionRequest]);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [step]);
+
+  function goBack() {
+    if (step === 0) {
+      navigate("/");
+      return;
+    }
+
+    setError("");
+    setStep((current) => current - 1);
+  }
+
+  function goNext() {
+    const form = document.querySelector(".intake-form");
+    const section = form?.querySelectorAll(".form-section")[step];
+
+    if (!section || !sectionIsValid(section)) return;
+
+    if (step === 1) {
+      const selectedRaceEthnicity = new FormData(form).getAll("race_ethnicity");
+
+      if (selectedRaceEthnicity.length === 0) {
+        setError("Please select at least one Race / Ethnic Background option.");
+        return;
+      }
+    }
+
+    if (step === 2 && conditionStatus !== "ready") {
+      setError("The medical condition list needs to load before you continue.");
+      return;
+    }
+
+    setError("");
+    setStep((current) => current + 1);
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
-    if (conditionStatus !== "ready") return;
     const form = event.currentTarget;
+    const sections = [...form.querySelectorAll(".form-section")];
+
+    for (let index = 0; index < sections.length; index += 1) {
+      const section = sections[index];
+      const wasHidden = section.hidden;
+      section.hidden = false;
+      const invalidField = [...section.querySelectorAll("input, select, textarea")].find(
+        (field) => field.type !== "hidden" && !field.disabled && !field.checkValidity(),
+      );
+      section.hidden = wasHidden;
+
+      if (invalidField) {
+        setStep(index);
+        setError("");
+        requestAnimationFrame(() => invalidField.reportValidity());
+        return;
+      }
+    }
     const formData = new FormData(form);
     const selectedRaceEthnicity = formData.getAll("race_ethnicity");
 
@@ -190,19 +321,13 @@ export default function IntakePage() {
             PERSONAL INFORMATION
         ================================================= */}
 
-        <section className="form-section">
+        <section className="form-section" hidden={step !== 0}>
           <div className="form-section-heading">
-            <span className="form-step">
-              1
-            </span>
+            <h2>1. Personal Information</h2>
 
-            <div>
-              <h2>Personal Information</h2>
-
-              <p>
-                Your basic contact information.
-              </p>
-            </div>
+            <p>
+              Your basic contact information.
+            </p>
           </div>
 
           <div className="form-grid">
@@ -256,23 +381,15 @@ export default function IntakePage() {
             DEMOGRAPHIC INFORMATION
         ================================================= */}
 
-        <section className="form-section">
+        <section className="form-section" hidden={step !== 1}>
           <div className="form-section-heading">
-            <span className="form-step">
-              2
-            </span>
+            <h2>2. Demographic Information</h2>
 
-            <div>
-              <h2>
-                Demographic Information
-              </h2>
-
-              <p>
-                This information may help
-                CareCompass compare your health
-                profile with relevant research.
-              </p>
-            </div>
+            <p>
+              This information may help
+              CareCompass compare your health
+              profile with relevant research.
+            </p>
           </div>
 
           <div className="form-grid">
@@ -404,20 +521,14 @@ export default function IntakePage() {
             HEALTH INFORMATION
         ================================================= */}
 
-        <section className="form-section">
+        <section className="form-section" hidden={step !== 2}>
           <div className="form-section-heading">
-            <span className="form-step">
-              3
-            </span>
+            <h2>3. Health Information</h2>
 
-            <div>
-              <h2>Health Information</h2>
-
-              <p>
-                Tell us about your diagnosed
-                condition and general health.
-              </p>
-            </div>
+            <p>
+              Tell us about your diagnosed
+              condition and general health.
+            </p>
           </div>
 
           <div className="intake-question">
@@ -431,7 +542,7 @@ export default function IntakePage() {
           </div>
           <Measurements pregnant={pregnancy === "Yes"} />
 
-          <div className="form-grid">
+          <div className="form-grid health-fields">
             <div>
               <label>
                 Known Medical Condition *
@@ -441,8 +552,8 @@ export default function IntakePage() {
                   disabled={conditionStatus !== "ready"}
                   required
                 >
-                  <option value="" disabled>
-                    {conditionStatus === "loading" ? "Loading conditions…" : "Select a condition"}
+                  <option value="">
+                    {conditionStatus === "loading" ? "Loading conditions…" : "Select Condition"}
                   </option>
                   {conditions.map((condition) => (
                     <option key={condition} value={condition}>{condition}</option>
@@ -468,7 +579,7 @@ export default function IntakePage() {
               <label htmlFor="diagnosis-age">How old were you when first diagnosed with diabetes? *</label>
               <select id="diagnosis-age" name="age_at_diagnosis" required key={birthDate}
                 disabled={age === null} defaultValue="" aria-describedby="diagnosis-help">
-                <option value="" disabled>{age === null ? "Select your birth date first" : "Select age"}</option>
+                <option value="">{age === null ? "Select your birth date first" : "Select age"}</option>
                 {age !== null && range(0, age).map(value => (
                   <option key={value} value={value}>{value === 0 ? "Under 1 year" : value}</option>
                 ))}
@@ -483,11 +594,8 @@ export default function IntakePage() {
                 defaultValue=""
                 required
               >
-                <option
-                  value=""
-                  disabled
-                >
-                  Select an option
+                <option value="">
+                  Select stage
                 </option>
 
                 <option value="Early">
@@ -550,38 +658,27 @@ export default function IntakePage() {
             ADDRESS
         ================================================= */}
 
-        <section className="form-section">
+        <section className="form-section" hidden={step !== 3}>
           <div className="form-section-heading">
-            <span className="form-step">
-              4
-            </span>
+            <h2>4. Address</h2>
 
-            <div>
-              <h2>Address</h2>
-
-              <p>
-                Your current address information.
-              </p>
-            </div>
+            <p>
+              Your current address information.
+            </p>
           </div>
 
           <div className="form-grid">
             <label>
-              Street Number *
+              Street address *
               <input
                 type="text"
-                name="street_number"
                 required
+                value={streetAddress}
+                placeholder="Example: 10 Main Street"
+                onChange={(event) => setStreetAddress(event.target.value)}
               />
-            </label>
-
-            <label>
-              Street Name *
-              <input
-                type="text"
-                name="street_name"
-                required
-              />
+              <input type="hidden" name="street_number" value={streetParts.number} />
+              <input type="hidden" name="street_name" value={streetParts.name} />
             </label>
 
             <label>
@@ -625,21 +722,15 @@ export default function IntakePage() {
             INSURANCE
         ================================================= */}
 
-        <section className="form-section">
+        <section className="form-section" hidden={step !== 4}>
           <div className="form-section-heading">
-            <span className="form-step">
-              5
-            </span>
+            <h2>5. Insurance</h2>
 
-            <div>
-              <h2>Insurance</h2>
-
-              <p>
-                Optional. This information may
-                eventually help CareCompass improve
-                provider matching.
-              </p>
-            </div>
+            <p>
+              Optional. This information may
+              eventually help CareCompass improve
+              provider matching.
+            </p>
           </div>
 
           <div className="form-grid">
@@ -673,19 +764,13 @@ export default function IntakePage() {
             EMERGENCY CONTACT
         ================================================= */}
 
-        <section className="form-section">
+        <section className="form-section" hidden={step !== 5}>
           <div className="form-section-heading">
-            <span className="form-step">
-              6
-            </span>
+            <h2>6. Emergency Contact</h2>
 
-            <div>
-              <h2>Emergency Contact</h2>
-
-              <p>
-                Optional.
-              </p>
-            </div>
+            <p>
+              Optional.
+            </p>
           </div>
 
           <div className="form-grid">
@@ -719,21 +804,15 @@ export default function IntakePage() {
             PROVIDER SEARCH
         ================================================= */}
 
-        <section className="form-section">
+        <section className="form-section" hidden={step !== 6}>
           <div className="form-section-heading">
-            <span className="form-step">
-              7
-            </span>
+            <h2>7. Provider Search</h2>
 
-            <div>
-              <h2>Provider Search</h2>
-
-              <p>
-                Optional. Enter the area where you
-                would prefer CareCompass to look for
-                providers.
-              </p>
-            </div>
+            <p>
+              Optional. Enter the area where you
+              would prefer CareCompass to look for
+              providers.
+            </p>
           </div>
 
           <div className="form-grid">
@@ -755,18 +834,29 @@ export default function IntakePage() {
         <div className="form-actions">
           <button
             type="button"
-            onClick={() => navigate("/")}
+            onClick={goBack}
           >
             Back
           </button>
 
-          <button
-            type="submit"
-            className="primary-form-button"
-            disabled={saving || conditionStatus !== "ready"}
-          >
-            {saving ? "Saving…" : "Continue to Health Survey"}
-          </button>
+          {step < 6 ? (
+            <button
+              type="button"
+              className="primary-form-button"
+              onClick={goNext}
+              disabled={step === 2 && conditionStatus !== "ready"}
+            >
+              Next
+            </button>
+          ) : (
+            <button
+              type="submit"
+              className="primary-form-button"
+              disabled={saving}
+            >
+              {saving ? "Saving…" : "Continue to Health Survey"}
+            </button>
+          )}
         </div>
       </form>
     </main>

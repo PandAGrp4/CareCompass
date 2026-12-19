@@ -71,6 +71,16 @@ def get_record_count(specialist: str) -> int:
     return row[0]
 
 
+def fallback_medical_conditions() -> list[str]:
+    """Diagnoses offered when the research catalog database is not configured."""
+    return [
+        "Diabetes",
+        "Diabetic kidney disease",
+        "Type 1 diabetes",
+        "Type 2 diabetes",
+    ]
+
+
 def list_medical_conditions() -> list[str]:
     """Return conditions backed by the research catalog."""
     # Study subtypes also contain cohort descriptions. Only expose labels

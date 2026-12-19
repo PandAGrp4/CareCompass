@@ -9,6 +9,40 @@ import {
   const formatNumber = new Intl.NumberFormat("en-US", {
     maximumFractionDigits: 1,
   });
+
+  function CollapsibleSection({
+    id,
+    label,
+    open,
+    onToggle,
+    children,
+  }) {
+    return (
+      <section className="collapsible-section">
+        <h2 className="collapsible-heading">
+          <button
+            type="button"
+            className="section-toggle"
+            aria-expanded={open}
+            aria-controls={id}
+            onClick={onToggle}
+          >
+            <span className="eyebrow">{label}</span>
+            <span
+              className="section-toggle-icon"
+              aria-hidden="true"
+            >
+              {open ? "▾" : "▸"}
+            </span>
+          </button>
+        </h2>
+
+        <div id={id} hidden={!open}>
+          {children}
+        </div>
+      </section>
+    );
+  }
   
   export default function HomePage() {
     const [results, setResults] = useState(null);
@@ -16,6 +50,11 @@ import {
       useState("all");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [howItWorksOpen, setHowItWorksOpen] =
+      useState(false);
+    const [demoOpen, setDemoOpen] = useState(false);
+    const [eyeHealthOpen, setEyeHealthOpen] =
+      useState(false);
   
     const loadResults = useCallback(async (signal) => {
       setLoading(true);
@@ -123,18 +162,21 @@ import {
   
         {/* HOW IT WORKS */}
   
-        <section className="how-it-works">
-          <p className="eyebrow">HOW IT WORKS</p>
-  
-          <h2>
+        <CollapsibleSection
+          id="how-it-works-panel"
+          label="HOW IT WORKS"
+          open={howItWorksOpen}
+          onToggle={() =>
+            setHowItWorksOpen((open) => !open)
+          }
+        >
+          <h3 className="section-title">
             Your path to a care recommendation
-          </h2>
+          </h3>
   
           <div className="steps-grid">
             <article className="step-card">
-              <span className="step-number">1</span>
-  
-              <h3>Tell us about yourself</h3>
+              <h3>1. Tell us about yourself</h3>
   
               <p>
                 Complete an intake form with your
@@ -144,9 +186,7 @@ import {
             </article>
   
             <article className="step-card">
-              <span className="step-number">2</span>
-  
-              <h3>Complete a health survey</h3>
+              <h3>2. Complete a health survey</h3>
   
               <p>
                 Answer questions about your health
@@ -155,11 +195,7 @@ import {
             </article>
   
             <article className="step-card">
-              <span className="step-number">3</span>
-  
-              <h3>
-                Review your recommendations
-              </h3>
+              <h3>3. Review your recommendations</h3>
   
               <p>
                 CareCompass compares your information
@@ -169,9 +205,7 @@ import {
             </article>
   
             <article className="step-card">
-              <span className="step-number">4</span>
-  
-              <h3>Find nearby care</h3>
+              <h3>4. Find nearby care</h3>
   
               <p>
                 Review specialist information and find
@@ -180,7 +214,7 @@ import {
               </p>
             </article>
           </div>
-        </section>
+        </CollapsibleSection>
   
         {/* DISCLAIMER */}
   
@@ -199,14 +233,17 @@ import {
   
         {/* DEVELOPMENT DEMO */}
   
-        <section className="demo-heading">
-          <p className="eyebrow">
-            DEVELOPMENT DEMO
-          </p>
-  
-          <h2>
+        <CollapsibleSection
+          id="development-demo-panel"
+          label="DEVELOPMENT DEMO"
+          open={demoOpen}
+          onToggle={() =>
+            setDemoOpen((open) => !open)
+          }
+        >
+          <h3 className="section-title">
             CareCompass Model Demonstration
-          </h2>
+          </h3>
   
           <p>
             The section below demonstrates an early
@@ -216,19 +253,25 @@ import {
             represent a patient diagnosis or final
             care recommendation.
           </p>
-        </section>
+        </CollapsibleSection>
   
         {/* ORIGINAL CLUSTER DEMO */}
   
+        <CollapsibleSection
+          id="eye-health-panel"
+          label="EYE HEALTH"
+          open={eyeHealthOpen}
+          onToggle={() =>
+            setEyeHealthOpen((open) => !open)
+          }
+        >
         <section
           className="intro"
           aria-labelledby="page-title"
         >
-          <p className="eyebrow">EYE HEALTH</p>
-  
-          <h1 id="page-title">
+          <h2 id="page-title" className="section-title">
             Explore the clusters
-          </h1>
+          </h2>
   
           <p className="intro-copy">
             See how 29 study records are grouped by
@@ -549,6 +592,7 @@ import {
             </footer>
           </>
         )}
+        </CollapsibleSection>
       </main>
     );
   }
