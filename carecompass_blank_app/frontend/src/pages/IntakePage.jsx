@@ -1,6 +1,68 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import Measurements from "./Measurements.jsx";
+
+const INTAKE_DRAFT_KEY = "carecompass_intake_draft";
+const US_STATES = [
+  "Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado",
+  "Connecticut", "Delaware", "District of Columbia", "Florida", "Georgia",
+  "Hawaii", "Idaho", "Illinois", "Indiana", "Iowa", "Kansas", "Kentucky",
+  "Louisiana", "Maine", "Maryland", "Massachusetts", "Michigan", "Minnesota",
+  "Mississippi", "Missouri", "Montana", "Nebraska", "Nevada", "New Hampshire",
+  "New Jersey", "New Mexico", "New York", "North Carolina", "North Dakota",
+  "Ohio", "Oklahoma", "Oregon", "Pennsylvania", "Rhode Island",
+  "South Carolina", "South Dakota", "Tennessee", "Texas", "Utah", "Vermont",
+  "Virginia", "Washington", "West Virginia", "Wisconsin", "Wyoming",
+];
+
+function readIntakeDraft() {
+  try {
+    return JSON.parse(sessionStorage.getItem(INTAKE_DRAFT_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+
+function writeIntakeDraft(draft) {
+  sessionStorage.setItem(INTAKE_DRAFT_KEY, JSON.stringify(draft));
+}
+
+function keepPhoneCharacters(value) {
+  return value.replace(/[^0-9-]/g, "");
+}
+
+function collectFormFields(form) {
+  const fields = {};
+
+  for (const element of form.elements) {
+    if (!element.name || element.type === "submit" || element.type === "button") continue;
+
+    if (element.type === "checkbox") {
+      if (!Array.isArray(fields[element.name])) fields[element.name] = [];
+      if (element.checked) fields[element.name].push(element.value);
+      continue;
+    }
+
+    fields[element.name] = element.value;
+  }
+
+  return fields;
+}
+
+function applyFormFields(form, fields) {
+  if (!fields) return;
+
+  for (const element of form.elements) {
+    if (!element.name || !(element.name in fields) || element.type === "hidden") continue;
+
+    if (element.type === "checkbox") {
+      element.checked = Array.isArray(fields[element.name]) && fields[element.name].includes(element.value);
+      continue;
+    }
+
+    element.value = fields[element.name] ?? "";
+  }
+}
 
 const monthLabels = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -71,10 +133,10 @@ function sectionIsValid(section) {
   return true;
 }
 
-function BirthDate({ bounds, onBirthChange }) {
-  const [year, setYear] = useState("");
-  const [month, setMonth] = useState("");
-  const [day, setDay] = useState("");
+function BirthDate({ bounds, onBirthChange, initialDate = "" }) {
+  const [year, setYear] = useState(initialDate ? String(Number(initialDate.slice(0, 4))) : "");
+  const [month, setMonth] = useState(initialDate ? String(Number(initialDate.slice(5, 7))) : "");
+  const [day, setDay] = useState(initialDate ? String(Number(initialDate.slice(8, 10))) : "");
   const [firstYear, firstMonth, firstDay] = bounds.min.split("-").map(Number);
   const [lastYear, lastMonth, lastDay] = bounds.max.split("-").map(Number);
   const monthMin = Number(year) === firstYear ? firstMonth : 1;
@@ -126,17 +188,24 @@ function BirthDate({ bounds, onBirthChange }) {
 
 export default function IntakePage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [draft] = useState(() => (location.state?.resumeIntake ? readIntakeDraft() : null));
+  const formRef = useRef(null);
+  const measurementsRef = useRef(draft?.measurements || null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [birthDate, setBirthDate] = useState("");
-  const [pregnancy, setPregnancy] = useState("");
+  const [birthDate, setBirthDate] = useState(draft?.birthDate || "");
+  const [pregnancy, setPregnancy] = useState(draft?.pregnancy || "");
   const [birthBounds, setBirthBounds] = useState(null);
   const [conditions, setConditions] = useState([]);
   const [conditionStatus, setConditionStatus] = useState("loading");
   const [conditionRequest, setConditionRequest] = useState(0);
-  const [step, setStep] = useState(0);
-  const [streetAddress, setStreetAddress] = useState("");
+  const [step, setStep] = useState(Number.isInteger(draft?.step) ? draft.step : 0);
+  const [streetAddress, setStreetAddress] = useState(draft?.streetAddress || "");
   const streetParts = splitStreetAddress(streetAddress);
+  const rememberMeasurements = useCallback((snapshot) => {
+    measurementsRef.current = snapshot;
+  }, []);
 
   const today = birthBounds?.today;
   const age = birthDate && today
@@ -179,8 +248,27 @@ export default function IntakePage() {
   }, [conditionRequest]);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "auto" });
   }, [step]);
+
+  useEffect(() => {
+    if (!draft || conditionStatus !== "ready" || !birthBounds || !formRef.current) return;
+    applyFormFields(formRef.current, draft.fields);
+  }, [draft, conditionStatus, birthBounds, birthDate]);
+
+  function saveDraft(nextStep = step) {
+    const form = formRef.current;
+    if (!form) return;
+
+    writeIntakeDraft({
+      step: nextStep,
+      streetAddress,
+      birthDate,
+      pregnancy,
+      measurements: measurementsRef.current,
+      fields: collectFormFields(form),
+    });
+  }
 
   function goBack() {
     if (step === 0) {
@@ -213,6 +301,7 @@ export default function IntakePage() {
     }
 
     setError("");
+    saveDraft(step + 1);
     setStep((current) => current + 1);
   }
 
@@ -223,12 +312,9 @@ export default function IntakePage() {
 
     for (let index = 0; index < sections.length; index += 1) {
       const section = sections[index];
-      const wasHidden = section.hidden;
-      section.hidden = false;
       const invalidField = [...section.querySelectorAll("input, select, textarea")].find(
         (field) => field.type !== "hidden" && !field.disabled && !field.checkValidity(),
       );
-      section.hidden = wasHidden;
 
       if (invalidField) {
         setStep(index);
@@ -263,10 +349,10 @@ export default function IntakePage() {
       }
 
       sessionStorage.setItem("carecompass_patient_id", String(result.patient_id));
+      saveDraft(6);
       navigate("/survey", { state: { patientId: result.patient_id } });
     } catch (requestError) {
       setError(requestError.message || "The intake could not be saved. Please try again.");
-    } finally {
       setSaving(false);
     }
   }
@@ -313,7 +399,9 @@ export default function IntakePage() {
       </section>
 
       <form
+        ref={formRef}
         className="intake-form"
+        noValidate
         onSubmit={handleSubmit}
       >
         {error && <p className="notice error" role="alert">{error}</p>}
@@ -321,7 +409,7 @@ export default function IntakePage() {
             PERSONAL INFORMATION
         ================================================= */}
 
-        <section className="form-section" hidden={step !== 0}>
+        <section className={step === 0 ? "form-section" : "form-section section-hidden"}>
           <div className="form-section-heading">
             <h2>1. Personal Information</h2>
 
@@ -362,7 +450,15 @@ export default function IntakePage() {
               <input
                 type="tel"
                 name="phone_number"
+                inputMode="tel"
+                autoComplete="tel"
+                pattern="(?=.*[0-9])[0-9-]+"
+                title="Use numbers and dashes only"
+                placeholder="Example: 555-123-4567"
                 required
+                onInput={(event) => {
+                  event.currentTarget.value = keepPhoneCharacters(event.currentTarget.value);
+                }}
               />
             </label>
 
@@ -381,7 +477,7 @@ export default function IntakePage() {
             DEMOGRAPHIC INFORMATION
         ================================================= */}
 
-        <section className="form-section" hidden={step !== 1}>
+        <section className={step === 1 ? "form-section" : "form-section section-hidden"}>
           <div className="form-section-heading">
             <h2>2. Demographic Information</h2>
 
@@ -393,7 +489,13 @@ export default function IntakePage() {
           </div>
 
           <div className="form-grid">
-            {birthBounds && <BirthDate bounds={birthBounds} onBirthChange={setBirthDate} />}
+            {birthBounds && (
+              <BirthDate
+                bounds={birthBounds}
+                onBirthChange={setBirthDate}
+                initialDate={draft?.birthDate || ""}
+              />
+            )}
 
             <label>
               Sex at Birth *
@@ -521,7 +623,7 @@ export default function IntakePage() {
             HEALTH INFORMATION
         ================================================= */}
 
-        <section className="form-section" hidden={step !== 2}>
+        <section className={step === 2 ? "form-section" : "form-section section-hidden"}>
           <div className="form-section-heading">
             <h2>3. Health Information</h2>
 
@@ -540,7 +642,11 @@ export default function IntakePage() {
               <option value="Yes">Yes</option>
             </select>
           </div>
-          <Measurements pregnant={pregnancy === "Yes"} />
+          <Measurements
+            pregnant={pregnancy === "Yes"}
+            initial={draft?.measurements}
+            onSnapshot={rememberMeasurements}
+          />
 
           <div className="form-grid health-fields">
             <div>
@@ -658,7 +764,7 @@ export default function IntakePage() {
             ADDRESS
         ================================================= */}
 
-        <section className="form-section" hidden={step !== 3}>
+        <section className={step === 3 ? "form-section" : "form-section section-hidden"}>
           <div className="form-section-heading">
             <h2>4. Address</h2>
 
@@ -694,17 +800,19 @@ export default function IntakePage() {
               <input
                 type="text"
                 name="city"
+                placeholder="Example: New York City"
                 required
               />
             </label>
 
             <label>
               State *
-              <input
-                type="text"
-                name="state"
-                required
-              />
+              <select name="state" defaultValue="" required>
+                <option value="" disabled>Select state</option>
+                {US_STATES.map((stateName) => (
+                  <option key={stateName} value={stateName}>{stateName}</option>
+                ))}
+              </select>
             </label>
 
             <label>
@@ -712,7 +820,14 @@ export default function IntakePage() {
               <input
                 type="text"
                 name="zip_code"
+                inputMode="numeric"
+                pattern="[0-9]+"
+                title="Use numbers only"
+                placeholder="Example: 10001"
                 required
+                onInput={(event) => {
+                  event.currentTarget.value = event.currentTarget.value.replace(/[^0-9]/g, "");
+                }}
               />
             </label>
           </div>
@@ -722,7 +837,7 @@ export default function IntakePage() {
             INSURANCE
         ================================================= */}
 
-        <section className="form-section" hidden={step !== 4}>
+        <section className={step === 4 ? "form-section" : "form-section section-hidden"}>
           <div className="form-section-heading">
             <h2>5. Insurance</h2>
 
@@ -764,7 +879,7 @@ export default function IntakePage() {
             EMERGENCY CONTACT
         ================================================= */}
 
-        <section className="form-section" hidden={step !== 5}>
+        <section className={step === 5 ? "form-section" : "form-section section-hidden"}>
           <div className="form-section-heading">
             <h2>6. Emergency Contact</h2>
 
@@ -795,6 +910,13 @@ export default function IntakePage() {
               <input
                 type="tel"
                 name="emergency_phone_number"
+                inputMode="tel"
+                pattern="(?=.*[0-9])[0-9-]+"
+                title="Use numbers and dashes only"
+                placeholder="Example: 555-987-6543"
+                onInput={(event) => {
+                  event.currentTarget.value = keepPhoneCharacters(event.currentTarget.value);
+                }}
               />
             </label>
           </div>
@@ -804,7 +926,7 @@ export default function IntakePage() {
             PROVIDER SEARCH
         ================================================= */}
 
-        <section className="form-section" hidden={step !== 6}>
+        <section className={step === 6 ? "form-section" : "form-section section-hidden"}>
           <div className="form-section-heading">
             <h2>7. Provider Search</h2>
 
@@ -839,24 +961,20 @@ export default function IntakePage() {
             Back
           </button>
 
-          {step < 6 ? (
-            <button
-              type="button"
-              className="primary-form-button"
-              onClick={goNext}
-              disabled={step === 2 && conditionStatus !== "ready"}
-            >
-              Next
-            </button>
-          ) : (
-            <button
-              type="submit"
-              className="primary-form-button"
-              disabled={saving}
-            >
-              {saving ? "Saving…" : "Continue to Health Survey"}
-            </button>
-          )}
+          <button
+            type="button"
+            className="primary-form-button"
+            disabled={(step === 2 && conditionStatus !== "ready") || (step === 6 && saving)}
+            onClick={() => {
+              if (step < 6) {
+                goNext();
+                return;
+              }
+              formRef.current?.requestSubmit();
+            }}
+          >
+            {step < 6 ? "Next" : saving ? "Saving…" : "Continue to Health Survey"}
+          </button>
         </div>
       </form>
     </main>

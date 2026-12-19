@@ -1,17 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const CM_PER_INCH = 2.54;
 const KG_PER_POUND = 0.45359237;
 const display = value => Number(value.toFixed(2)).toString();
 
-export default function Measurements({ pregnant }) {
-  const [units, setUnits] = useState("imperial");
+export default function Measurements({ pregnant, initial, onSnapshot }) {
+  const [units, setUnits] = useState(initial?.units || "imperial");
   const metric = units === "metric";
 
   // Keep each measurement in the units last edited. A toggle only changes
   // presentation, so repeated switches never compound rounding errors.
-  const [height, setHeight] = useState({ feet: "", inches: "" });
-  const [weight, setWeight] = useState({ value: "", units: "imperial" });
+  const [height, setHeight] = useState(initial?.height || { feet: "", inches: "" });
+  const [weight, setWeight] = useState(initial?.weight || { value: "", units: "imperial" });
   const fromCm = height.cm !== undefined;
   const totalInches = fromCm ? Number(height.cm) / CM_PER_INCH
     : Number(height.feet) * 12 + Number(height.inches);
@@ -31,6 +31,10 @@ export default function Measurements({ pregnant }) {
     : metric ? kg : kg / KG_PER_POUND;
   const weightText = weight.units === units ? weight.value : validWeight ? display(activeWeight) : "";
   const bmi = !pregnant && validHeight && validWeight ? kg / ((heightCm / 100) ** 2) : null;
+
+  useEffect(() => {
+    onSnapshot?.({ units, height, weight });
+  }, [units, height, weight, onSnapshot]);
 
   return (
     <section className="measurements" aria-label="Height, weight and BMI">

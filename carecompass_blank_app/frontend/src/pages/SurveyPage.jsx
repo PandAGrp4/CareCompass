@@ -9,27 +9,32 @@ import {
   } from "react-router-dom";
   
   
-  function FrequencyQuestion({ name, label, helpText }) {
+  function FrequencyQuestion({ name, question, note }) {
     return (
-      <div className="full-width" role="group" aria-labelledby={name + "_label"}>
-        <div id={name + "_label"}>{label} *</div>
-        <span className="field-help">{helpText}</span>
+      <div className="nutrition-question" role="group" aria-labelledby={name + "_label"}>
+        <p className="nutrition-question-title" id={name + "_label"}>{question}&nbsp;*</p>
+        {note && <p className="nutrition-question-note">{note}</p>}
         <div className="frequency-inputs">
-          <input
-            type="number"
-            name={name + "_frequency"}
-            aria-label={label + " frequency"}
-            min="0"
-            step="0.1"
-            placeholder="Number of times"
-            required
-          />
-          <select name={name + "_period"} aria-label={label + " period"} defaultValue="" required>
-            <option value="" disabled>Frequency period</option>
-            <option value="day">Per day</option>
-            <option value="week">Per week</option>
-            <option value="month">Per month</option>
-          </select>
+          <label>
+            How many times?
+            <input
+              type="number"
+              name={name + "_frequency"}
+              min="0"
+              step="0.1"
+              placeholder="0"
+              required
+            />
+          </label>
+          <label>
+            How often?
+            <select name={name + "_period"} defaultValue="" required>
+              <option value="" disabled>Select day, week, or month</option>
+              <option value="day">Per day</option>
+              <option value="week">Per week</option>
+              <option value="month">Per month</option>
+            </select>
+          </label>
         </div>
       </div>
     );
@@ -63,15 +68,17 @@ import {
       jointSymptoms,
       setJointSymptoms,
     ] = useState("");
-    const [step, setStep] = useState(0);
+    const [step, setStep] = useState(() => (
+      new URLSearchParams(location.search).get("page") === "nutrition" ? 6 : 0
+    ));
 
     useEffect(() => {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: "auto" });
     }, [step]);
 
     function goBack() {
       if (step === 0) {
-        navigate("/intake");
+        navigate("/intake", { state: { resumeIntake: true } });
         return;
       }
 
@@ -96,12 +103,9 @@ import {
 
       for (let index = 0; index < sections.length; index += 1) {
         const section = sections[index];
-        const wasHidden = section.hidden;
-        section.hidden = false;
         const invalidField = [...section.querySelectorAll("input, select, textarea")].find(
           (field) => field.type !== "hidden" && !field.disabled && !field.checkValidity(),
         );
-        section.hidden = wasHidden;
 
         if (invalidField) {
           setStep(index);
@@ -209,6 +213,7 @@ import {
   
         <form
           className="intake-form"
+          noValidate
           onSubmit={handleSubmit}
         >
           {!patientId && (
@@ -222,7 +227,7 @@ import {
               GENERAL HEALTH
           ================================================= */}
   
-          <section className="form-section" hidden={step !== 0}>
+          <section className={step === 0 ? "form-section" : "form-section section-hidden"}>
             <div className="form-section-heading">
               <h2>1. General Health</h2>
 
@@ -418,7 +423,7 @@ import {
               VISION AND HEARING
           ================================================= */}
   
-          <section className="form-section" hidden={step !== 1}>
+          <section className={step === 1 ? "form-section" : "form-section section-hidden"}>
             <div className="form-section-heading">
               <h2>2. Vision & Hearing</h2>
 
@@ -513,7 +518,7 @@ import {
               FOOT AND MOBILITY
           ================================================= */}
   
-          <section className="form-section" hidden={step !== 2}>
+          <section className={step === 2 ? "form-section" : "form-section section-hidden"}>
             <div className="form-section-heading">
               <h2>3. Foot Health & Mobility</h2>
 
@@ -756,7 +761,7 @@ import {
               NEUROLOGICAL
           ================================================= */}
   
-          <section className="form-section" hidden={step !== 3}>
+          <section className={step === 3 ? "form-section" : "form-section section-hidden"}>
             <div className="form-section-heading">
               <h2>4. Balance & Neurological History</h2>
 
@@ -928,7 +933,7 @@ import {
               KIDNEY
           ================================================= */}
   
-          <section className="form-section" hidden={step !== 4}>
+          <section className={step === 4 ? "form-section" : "form-section section-hidden"}>
             <div className="form-section-heading">
               <h2>5. Kidney Health</h2>
 
@@ -980,7 +985,7 @@ import {
               DENTAL
           ================================================= */}
   
-          <section className="form-section" hidden={step !== 5}>
+          <section className={step === 5 ? "form-section" : "form-section section-hidden"}>
             <div className="form-section-heading">
               <h2>6. Dental Health</h2>
 
@@ -1084,107 +1089,57 @@ import {
               NUTRITION
           ================================================= */}
   
-          <section className="form-section" hidden={step !== 6}>
+          <section className={step === 6 ? "form-section" : "form-section section-hidden"}>
             <div className="form-section-heading">
               <h2>7. Nutrition</h2>
 
               <p>
-                Tell us how frequently you consumed
-                these foods during the past 30
-                days. Enter 0 for any item you did not consume.
+                For each food, enter how many times you usually had it
+                during the past 30 days, and whether that number is per
+                day, week, or month. Enter 0 if you did not have it.
               </p>
             </div>
-  
-  
-            <div className="form-grid">
-              <div className="full-width">
-                <p
-                  style={{
-                    marginTop: 0,
-                    marginBottom: "6px",
-                    fontWeight: "600",
-                    color: "#344d5d",
-                  }}
-                >
-                  Fruit
-                </p>
-  
-                <p className="field-help">
-                  Enter how many times you usually
-                  consumed each item and whether that
-                  number is per day, week, or month.
-                  The recommendation system will
-                  convert these responses to an
-                  average daily frequency.
-                </p>
-              </div>
-  
-  
-              <FrequencyQuestion
-                name="fruit"
-                label="Fruit, excluding fruit juice"
-                helpText="Think about the past 30 days."
-              />
-  
 
-              <FrequencyQuestion
-                name="fruit_juice"
-                label="100% fruit juice"
-                helpText="Include only 100% fruit juice."
-              />
-  
-  
-              <div
-                className="full-width"
-                style={{
-                  marginTop: "12px",
-                }}
-              >
-                <p
-                  style={{
-                    marginTop: 0,
-                    marginBottom: "6px",
-                    fontWeight: "600",
-                    color: "#344d5d",
-                  }}
-                >
-                  Vegetables
-                </p>
-  
-                <p className="field-help">
-                  Enter the usual frequency for each
-                  vegetable group during the past 30
-                  days.
-                </p>
-              </div>
-  
-  
-              <FrequencyQuestion
-                name="leafy_salads"
-                label="Leafy or green salads"
-                helpText="Think about the past 30 days."
-              />
-  
+            <div className="nutrition-groups">
+              <section className="nutrition-group" aria-labelledby="nutrition-fruit">
+                <h3 id="nutrition-fruit">Fruit</h3>
+                <div className="nutrition-list">
+                  <FrequencyQuestion
+                    name="fruit"
+                    question="How often did you eat fruit, not counting fruit juice?"
+                  />
+                  <FrequencyQuestion
+                    name="fruit_juice"
+                    question="How often did you drink 100% fruit juice?"
+                    note="Count only 100% fruit juice."
+                  />
+                </div>
+              </section>
 
-              <FrequencyQuestion
-                name="fried_potatoes"
-                label="Fried potatoes"
-                helpText="Include foods such as french fries or home fries."
-              />
-  
-
-              <FrequencyQuestion
-                name="other_potatoes"
-                label="Other potatoes or sweet potatoes"
-                helpText="Do not include fried potatoes here."
-              />
-  
-
-              <FrequencyQuestion
-                name="other_vegetables"
-                label="Other vegetables"
-                helpText="Vegetables not counted in the categories above."
-              />
+              <section className="nutrition-group" aria-labelledby="nutrition-vegetables">
+                <h3 id="nutrition-vegetables">Vegetables</h3>
+                <div className="nutrition-list">
+                  <FrequencyQuestion
+                    name="leafy_salads"
+                    question="How often did you eat a leafy or green salad?"
+                  />
+                  <FrequencyQuestion
+                    name="fried_potatoes"
+                    question="How often did you eat fried potatoes?"
+                    note="Include french fries and home fries."
+                  />
+                  <FrequencyQuestion
+                    name="other_potatoes"
+                    question="How often did you eat other potatoes or sweet potatoes?"
+                    note="Do not count fried potatoes here."
+                  />
+                  <FrequencyQuestion
+                    name="other_vegetables"
+                    question="How often did you eat other vegetables?"
+                    note="Count vegetables that are not salads or potatoes."
+                  />
+                </div>
+              </section>
             </div>
           </section>
   
@@ -1201,23 +1156,20 @@ import {
               Back
             </button>
 
-            {step < 6 ? (
-              <button
-                type="button"
-                className="primary-form-button"
-                onClick={goNext}
-              >
-                Next
-              </button>
-            ) : (
-              <button
-                type="submit"
-                className="primary-form-button"
-                disabled={saving || !patientId}
-              >
-                {saving ? "Saving…" : "Complete Health Survey"}
-              </button>
-            )}
+            <button
+              type="button"
+              className="primary-form-button"
+              disabled={step === 6 && (saving || !patientId)}
+              onClick={(event) => {
+                if (step < 6) {
+                  goNext();
+                  return;
+                }
+                event.currentTarget.form?.requestSubmit();
+              }}
+            >
+              {step < 6 ? "Next" : saving ? "Saving…" : "Complete Health Survey"}
+            </button>
           </div>
         </form>
       </main>

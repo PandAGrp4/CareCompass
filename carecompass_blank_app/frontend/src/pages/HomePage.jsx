@@ -60,9 +60,7 @@ export default function HomePage() {
 
         <div className="steps-grid">
           <article className="step-card">
-            <span className="step-number">1</span>
-
-            <h3>Tell us about yourself</h3>
+            <h3>1. Tell us about yourself</h3>
 
             <p>
               Complete an intake form with your
@@ -72,9 +70,7 @@ export default function HomePage() {
           </article>
 
           <article className="step-card">
-            <span className="step-number">2</span>
-
-            <h3>Complete a health survey</h3>
+            <h3>2. Complete a health survey</h3>
 
             <p>
               Answer questions about your health
@@ -83,11 +79,7 @@ export default function HomePage() {
           </article>
 
           <article className="step-card">
-            <span className="step-number">3</span>
-
-            <h3>
-              Review your recommendations
-            </h3>
+            <h3>3. Review your recommendations</h3>
 
             <p>
               CareCompass compares your information
@@ -97,9 +89,7 @@ export default function HomePage() {
           </article>
 
           <article className="step-card">
-            <span className="step-number">4</span>
-
-            <h3>Find nearby care</h3>
+            <h3>4. Find nearby care</h3>
 
             <p>
               Review specialist information and find
