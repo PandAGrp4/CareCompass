@@ -273,6 +273,13 @@ import {
               <label>
                 Have you ever been diagnosed with
                 high blood pressure? *
+
+                <span className="field-help">
+                  Pregnancy-only or borderline-only
+                  high blood pressure is kept separate
+                  from a reported hypertension
+                  diagnosis.
+                </span>
   
                 <select
                   name="hypertension"
@@ -302,13 +309,6 @@ import {
                     Only told it was borderline
                   </option>
                 </select>
-  
-                <span className="field-help">
-                  Pregnancy-only or borderline-only
-                  high blood pressure is kept separate
-                  from a reported hypertension
-                  diagnosis.
-                </span>
               </label>
   
   
@@ -377,6 +377,11 @@ import {
               <label className="full-width">
                 Which best describes your cigarette
                 smoking history? *
+
+                <span className="field-help">
+                  This question refers specifically
+                  to cigarette smoking.
+                </span>
   
                 <select
                   name="smoking"
@@ -408,11 +413,6 @@ import {
                     days
                   </option>
                 </select>
-  
-                <span className="field-help">
-                  This question refers specifically
-                  to cigarette smoking.
-                </span>
               </label>
             </div>
           </section>

@@ -263,6 +263,13 @@ a { color: #245d7c; text-underline-offset: 3px; }
 .intake-form .form-grid > label > select {
   width: 100%;
 }
+.intake-form .form-grid > label > .field-help {
+  margin-top: -4px;
+  color: #5c7180;
+  font-size: .8rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
 .intake-form .checkbox-group {
   border: 1px solid #dbe4eb;
   border-radius: 8px;
