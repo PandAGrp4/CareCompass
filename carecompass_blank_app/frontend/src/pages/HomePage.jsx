@@ -1,19 +1,12 @@
 import { Link } from "react-router-dom";
+import BrandStamp from "./BrandStamp.jsx";
 
 export default function HomePage() {
   return (
     <main className="page-container">
-      {/* HEADER */}
-
       <header className="page-header">
         <div className="brand">
-          <span
-            className="brand-mark"
-            aria-hidden="true"
-          >
-            +
-          </span>
-
+          <BrandStamp className="brand-stamp" />
           CareCompass
         </div>
 
@@ -22,7 +15,13 @@ export default function HomePage() {
         </span>
       </header>
 
-      {/* WELCOME */}
+      <section className="home-logo-banner">
+        <img
+          className="home-logo"
+          src="/carecompass-logo-color.webp"
+          alt="CareCompass LLC logo"
+        />
+      </section>
 
       <section className="welcome-hero">
         <p className="eyebrow">
@@ -49,8 +48,6 @@ export default function HomePage() {
         </Link>
       </section>
 
-      {/* HOW IT WORKS */}
-
       <section className="how-it-works">
         <p className="eyebrow">HOW IT WORKS</p>
 
@@ -60,6 +57,7 @@ export default function HomePage() {
 
         <div className="steps-grid">
           <article className="step-card">
+            <span className="step-index" aria-hidden="true">1</span>
             <h3>1. Tell us about yourself</h3>
 
             <p>
@@ -70,6 +68,7 @@ export default function HomePage() {
           </article>
 
           <article className="step-card">
+            <span className="step-index" aria-hidden="true">2</span>
             <h3>2. Complete a health survey</h3>
 
             <p>
@@ -79,6 +78,7 @@ export default function HomePage() {
           </article>
 
           <article className="step-card">
+            <span className="step-index" aria-hidden="true">3</span>
             <h3>3. Review your recommendations</h3>
 
             <p>
@@ -89,6 +89,7 @@ export default function HomePage() {
           </article>
 
           <article className="step-card">
+            <span className="step-index" aria-hidden="true">4</span>
             <h3>4. Find nearby care</h3>
 
             <p>
@@ -99,8 +100,6 @@ export default function HomePage() {
           </article>
         </div>
       </section>
-
-      {/* DISCLAIMER */}
 
       <section className="disclaimer">
         <h2>Important information</h2>
@@ -114,6 +113,7 @@ export default function HomePage() {
           professional.
         </p>
       </section>
+
     </main>
   );
 }

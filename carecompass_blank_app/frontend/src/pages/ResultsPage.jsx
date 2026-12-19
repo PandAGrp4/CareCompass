@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import ClusterReport from "./ClusterReport.jsx";
+import BrandStamp from "./BrandStamp.jsx";
 
 const sections = [
   ["General health", {
@@ -80,12 +81,13 @@ export default function ResultsPage({ surveyResult }) {
     <main className="results-page">
       <header className="page-header">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">+</span>
+          <BrandStamp className="brand-stamp" />
           CareCompass
         </div>
       </header>
 
-      <section className="intro" aria-labelledby="results-title">
+      <section className="welcome-hero intro" aria-labelledby="results-title">
+        <p className="eyebrow">YOUR RESULTS</p>
         <h1 id="results-title" ref={heading} tabIndex={-1}>Your CareCompass results</h1>
         {surveySaved ? (
           <p className="intro-copy">Your intake and health survey were saved successfully.</p>
@@ -96,6 +98,11 @@ export default function ResultsPage({ surveyResult }) {
         )}
         {surveySaved && report?.length > 0 && (
           <a href="#cluster-report">View your cluster report</a>
+        )}
+        {!surveySaved && (
+          <Link className="results-action" to={patientId ? "/survey" : "/intake"}>
+            {patientId ? "Continue to health survey" : "Start intake"}
+          </Link>
         )}
       </section>
 
@@ -150,11 +157,8 @@ export default function ResultsPage({ surveyResult }) {
           </section>
           <Link className="results-action" to="/">Return home</Link>
         </>
-      ) : (
-        <Link className="results-action" to={patientId ? "/survey" : "/intake"}>
-          {patientId ? "Continue to health survey" : "Start intake"}
-        </Link>
-      )}
+      ) : null}
+
     </main>
   );
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import Measurements from "./Measurements.jsx";
+import BrandStamp from "./BrandStamp.jsx";
 
 const INTAKE_DRAFT_KEY = "carecompass_intake_draft";
 const US_STATES = [
@@ -363,13 +364,7 @@ export default function IntakePage() {
 
       <header className="page-header">
         <div className="brand">
-          <span
-            className="brand-mark"
-            aria-hidden="true"
-          >
-            +
-          </span>
-
+          <BrandStamp className="brand-stamp" />
           CareCompass
         </div>
 
@@ -397,6 +392,18 @@ export default function IntakePage() {
           Fields marked with * are required.
         </p>
       </section>
+
+      <div className="step-progress">
+        <p className="step-count">Step {step + 1} of 7</p>
+        <ol className="step-dots" aria-hidden="true">
+          {Array.from({ length: 7 }, (_, index) => (
+            <li key={index} className={index <= step ? "is-active" : ""} />
+          ))}
+        </ol>
+      </div>
+      <div className="step-meter" aria-hidden="true">
+        <span style={{ width: `${((step + 1) / 7) * 100}%` }} />
+      </div>
 
       <form
         ref={formRef}
@@ -977,6 +984,7 @@ export default function IntakePage() {
           </button>
         </div>
       </form>
+
     </main>
   );
 }
