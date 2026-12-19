@@ -10,6 +10,7 @@ import psycopg
 import database
 from care_plan import build_care_plan
 from model_inputs import prepare_inputs
+from specialist_clusters import cluster_report
 from cluster_model import get_cluster_results
 from validation import ValidationError, birth_date_bounds, validate_intake, validate_survey
 
@@ -161,10 +162,11 @@ def api_save_patient_survey(patient_id):
             "skipped": inputs["skipped"],
         }
         recommendations = build_care_plan(data)
+        report = cluster_report(inputs)
         database.save_patient_survey(patient_id, data)
         return (
             jsonify(patient_id=str(patient_id), status="saved", recommendations=recommendations,
-                    input_readiness=readiness),
+                    input_readiness=readiness, cluster_report=report),
             201,
             {"Cache-Control": "no-store"},
         )

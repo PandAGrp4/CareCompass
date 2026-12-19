@@ -9,6 +9,11 @@ CONTRACT = load_contract()
 FIELDS = CONTRACT["fields"]
 BALANCE_FIELDS = ("balance_vertigo", "balance_blurred_vision", "balance_unsteady", "balance_lightheaded")
 DAYS = {"day": 1, "week": 7, "month": 30}
+# The training panels include adults with reported diabetes across subtypes.
+# Do not automatically include unrelated conditions added to the catalog later.
+DIABETES_CONDITIONS = {
+    "diabetes", "type 1 diabetes", "type 2 diabetes", "diabetic kidney disease",
+}
 
 
 def _band(field, value):
@@ -82,7 +87,7 @@ def prepare_inputs(intake, survey):
     prepared, skipped = {}, {}
     result = {"version": CONTRACT["version"], "prepared": prepared, "skipped": skipped}
     # Keep older sessions and other diagnoses on the existing rule-based path.
-    if intake["medical_condition"].casefold() != "type 2 diabetes":
+    if intake["medical_condition"].strip().casefold() not in DIABETES_CONDITIONS:
         reason = "unsupported_condition"
     elif any(intake.get(key) is None for key in ("age_at_intake", "age_at_diagnosis", "currently_pregnant")):
         reason = "incomplete_intake"

@@ -73,7 +73,14 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.get_json()["patient_id"], "42")
         self.context.assert_called_once_with(42)
         self.assertEqual(len(response.get_json()["input_readiness"]["prepared"]), 11)
-        self.assertNotIn("scaled", response.get_data(as_text=True))
+        report = response.get_json()["cluster_report"]
+        self.assertEqual(len(report), 11)
+        self.assertEqual({row["code"] for row in report},
+                         set(response.get_json()["input_readiness"]["prepared"]))
+        for row in report:
+            self.assertTrue(1 <= row["cluster_id"] <= row["cluster_count"])
+        for private in ("centroids", "scaled", "encoded"):
+            self.assertNotIn(private, response.get_data(as_text=True))
         self.assertEqual(
             [card["specialist"] for card in response.get_json()["recommendations"]],
             ["Primary care provider"],

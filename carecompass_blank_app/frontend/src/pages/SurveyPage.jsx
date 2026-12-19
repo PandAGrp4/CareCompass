@@ -86,6 +86,7 @@ import {
           patientId: String(patientId),
           answers,
           recommendations: result.recommendations,
+          clusterReport: result.cluster_report,
         });
         navigate("/results", { replace: true });
       } catch (requestError) {
