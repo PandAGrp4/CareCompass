@@ -21,7 +21,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py database.py validation.py care_plan.py cluster_model.py fitted_model.json demo_records.json ./
-COPY migrate_intake.py input_contract.py model_inputs.py ./
+COPY migrate_intake.py input_contract.py model_inputs.py specialist_clusters.py ./
 COPY --from=inputs /spec/input_contract.json ./
 COPY --from=frontend /frontend/dist ./frontend/dist
 

@@ -46,10 +46,10 @@ class InputTests(unittest.TestCase):
         self.assertEqual(set(expected), set(result["prepared"]))
         self.assertFalse(result["skipped"])
         self.assertEqual(len(derive_measurements(self.intake, self.survey)), 21)
-        self.assertNotIn("centroids_scaled", json.dumps(CONTRACT))
         for spec in PACKAGE.glob("*_model.json"):
             model = json.loads(spec.read_text())
             code = model["specialist"]
+            self.assertEqual(CONTRACT["specialists"][code]["centroids_scaled"], model["centroids_scaled"])
             actual = result["prepared"][code]
             self.assertEqual(actual["feature_order"], model["feature_order"])
             self.assertEqual(actual["encoded"], expected[code])
@@ -69,7 +69,7 @@ class InputTests(unittest.TestCase):
         self.assertEqual(set(result["skipped"].values()), {"pregnancy_bmi_excluded"})
 
     def test_unsupported_condition_and_legacy_records_do_not_assume_eligibility(self):
-        for update in ({"medical_condition": "Type 1 diabetes"}, {"currently_pregnant": None}):
+        for update in ({"medical_condition": "Prediabetes"}, {"currently_pregnant": None}):
             result = prepare_inputs({**self.intake, **update}, self.survey)
             self.assertFalse(result["prepared"])
             self.assertEqual(len(result["skipped"]), 11)

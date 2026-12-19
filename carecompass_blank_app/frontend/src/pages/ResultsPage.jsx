@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
+import ClusterReport from "./ClusterReport.jsx";
 
 const sections = [
   ["General health", {
@@ -67,6 +68,7 @@ export default function ResultsPage({ surveyResult }) {
     sessionStorage.getItem("carecompass_completed_survey") === patientId;
   const answers = surveyResult?.patientId === patientId ? surveyResult.answers : null;
   const recommendations = answers ? surveyResult.recommendations : null;
+  const report = answers ? surveyResult.clusterReport : null;
   const heading = useRef(null);
 
   useEffect(() => {
@@ -91,6 +93,9 @@ export default function ResultsPage({ surveyResult }) {
           <p className="intro-copy">
             {patientId ? "Complete your health survey to finish." : "Start with the intake form, then complete the health survey."}
           </p>
+        )}
+        {surveySaved && report?.length > 0 && (
+          <a href="#cluster-report">View your cluster report</a>
         )}
       </section>
 
@@ -123,6 +128,7 @@ export default function ResultsPage({ surveyResult }) {
               <p className="notice">Your care plan is available on the page that opens after a successful survey submission.</p>
             )}
           </section>
+          {report?.length > 0 && <ClusterReport rows={report} />}
           <section aria-labelledby="survey-summary-title">
             <h2 id="survey-summary-title">Your survey answers</h2>
             {answers ? (
