@@ -646,6 +646,52 @@ def retry_unresolved(manifest):
 
 
 
+
+def fulltext_batch(metas):
+    """Fetch many PMC articles in a few NCBI calls and return PMCID -> parsed full text."""
+    out = {}
+    pmcids = [str(m.get("pmcid") or "") for m in metas if m.get("pmcid")]
+    for i in range(0, len(pmcids), 30):
+        batch = pmcids[i:i+30]
+        ids = [x.replace("PMC", "") for x in batch]
+        try:
+            raw = post(f"{EUTILS}/efetch.fcgi", {
+                "db": "pmc", "id": ",".join(ids), "retmode": "xml", "tool": "CareCompass",
+            }, timeout=70)
+            root = ET.fromstring(raw)
+        except Exception:
+            continue
+        for article in root.findall(".//article"):
+            pmcid = None
+            for aid in article.findall(".//article-id"):
+                if aid.attrib.get("pub-id-type") == "pmc":
+                    pmcid = "PMC" + text(aid)
+                    break
+            if not pmcid:
+                continue
+            sections, tables = {}, []
+            for sec in article.findall(".//sec"):
+                title = text(sec.find("title")) or "UNTITLED"
+                body = clean(" ".join(text(p) for p in sec.findall("./p")))
+                if body:
+                    sections.setdefault(title, []).append(body)
+            for tw in article.findall(".//table-wrap"):
+                s = clean(" ".join(tw.itertext()))
+                if len(s) > 40:
+                    tables.append(s)
+            alltext = clean(" ".join(article.itertext()))
+            if len(alltext) >= 9000:
+                out[pmcid] = {
+                    "source_type": "NCBI PMC XML batch",
+                    "source_url": f"https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/",
+                    "fulltext_chars": len(alltext),
+                    "sections": sections,
+                    "tables_raw": tables,
+                    "alltext": alltext,
+                }
+        time.sleep(.7)
+    return out
+
 def validate_candidates(metas, used, specialist_name, specialist_id, quota):
     candidates = []
     local_seen = set()
@@ -655,42 +701,40 @@ def validate_candidates(metas, used, specialist_name, specialist_id, quota):
             continue
         local_seen.add(pmid)
         candidates.append(meta)
-        if len(candidates) >= 120:
+        if len(candidates) >= 150:
             break
+    emit("CANDIDATE_POOL", {"specialist": specialist_name, "eligible_metadata": len(candidates)})
+    ft_map = fulltext_batch(candidates)
+    emit("FULLTEXT_POOL", {"specialist": specialist_name, "fulltext_bodies": len(ft_map)})
     accepted = []
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        futures = {ex.submit(fulltext_xml, meta["pmcid"]): meta for meta in candidates}
-        for fut in as_completed(futures):
-            if len(accepted) >= quota:
-                break
-            meta = futures[fut]
-            try:
-                ft = fut.result()
-            except Exception:
-                continue
-            if not ft:
-                continue
-            rec = normalize(meta, ft, specialist_name, specialist_id)
-            if len(rec["evidence"]["methods_excerpt"]) < 350 or len(rec["evidence"]["results_excerpt"]) < 250:
-                continue
-            comp = completeness(rec)
-            if comp < 1/3:
-                continue
-            rec["specialist_name"] = specialist_name
-            rec["specialist_id"] = specialist_id
-            rec["completeness"] = round(comp, 4)
-            rec["screening_quality"] = {
-                "pubmed_indexed": True,
-                "pmc_fulltext": True,
-                "primary_human_study": True,
-                "methods_results_present": True,
-                "deduplicated_against_prior_154": True,
-                "minimum_field_threshold": "1/3",
-            }
-            accepted.append(rec)
-            used.add(str(meta["pmid"]))
-            emit("NEW100_JSON", rec)
+    for meta in candidates:
+        if len(accepted) >= quota:
+            break
+        ft = ft_map.get(meta.get("pmcid"))
+        if not ft:
+            continue
+        rec = normalize(meta, ft, specialist_name, specialist_id)
+        if len(rec["evidence"]["methods_excerpt"]) < 350 or len(rec["evidence"]["results_excerpt"]) < 250:
+            continue
+        comp = completeness(rec)
+        if comp < 1/3:
+            continue
+        rec["specialist_name"] = specialist_name
+        rec["specialist_id"] = specialist_id
+        rec["completeness"] = round(comp, 4)
+        rec["screening_quality"] = {
+            "pubmed_indexed": True,
+            "pmc_fulltext": True,
+            "primary_human_study": True,
+            "methods_results_present": True,
+            "deduplicated_against_prior_154": True,
+            "minimum_field_threshold": "1/3",
+        }
+        accepted.append(rec)
+        used.add(str(meta["pmid"]))
+        emit("NEW100_JSON", rec)
     return accepted
+
 
 def main():
     manifest = load_manifest()
