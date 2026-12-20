@@ -152,33 +152,54 @@ def pubmed_batch(ids):
 def fulltext_xml(pmcid):
     if not pmcid:
         return None
-    url = f"https://www.ebi.ac.uk/europepmc/webservices/rest/{pmcid}/fullTextXML"
-    final, _, raw = request(url, "application/xml,text/xml", timeout=25)
-    root = ET.fromstring(raw)
-    article = root if root.tag.endswith("article") else root.find(".//article")
-    if article is None:
-        return None
-    sections, tables = {}, []
-    for sec in article.findall(".//sec"):
-        title = text(sec.find("title")) or "UNTITLED"
-        body = clean(" ".join(text(p) for p in sec.findall("./p")))
-        if body:
-            sections.setdefault(title, []).append(body)
-    for tw in article.findall(".//table-wrap"):
-        s = clean(" ".join(tw.itertext()))
-        if len(s) > 40:
-            tables.append(s)
-    alltext = clean(" ".join(article.itertext()))
-    if len(alltext) < 9000:
-        return None
-    return {
-        "source_type": "Europe PMC XML",
-        "source_url": final,
-        "fulltext_chars": len(alltext),
-        "sections": sections,
-        "tables_raw": tables,
-        "alltext": alltext,
-    }
+    # Prefer structured XML, then fall back to the actual PMC article HTML.
+    try:
+        url = f"https://www.ebi.ac.uk/europepmc/webservices/rest/{pmcid}/fullTextXML"
+        final, _, raw = request(url, "application/xml,text/xml", timeout=25)
+        root = ET.fromstring(raw)
+        article = root if root.tag.endswith("article") else root.find(".//article")
+        if article is not None:
+            sections, tables = {}, []
+            for sec in article.findall(".//sec"):
+                title = text(sec.find("title")) or "UNTITLED"
+                body = clean(" ".join(text(p) for p in sec.findall("./p")))
+                if body:
+                    sections.setdefault(title, []).append(body)
+            for tw in article.findall(".//table-wrap"):
+                s = clean(" ".join(tw.itertext()))
+                if len(s) > 40:
+                    tables.append(s)
+            alltext = clean(" ".join(article.itertext()))
+            if len(alltext) >= 9000:
+                return {
+                    "source_type": "Europe PMC XML",
+                    "source_url": final,
+                    "fulltext_chars": len(alltext),
+                    "sections": sections,
+                    "tables_raw": tables,
+                    "alltext": alltext,
+                }
+    except Exception:
+        pass
+    try:
+        url = f"https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/"
+        final, _, raw = request(url, "text/html,application/xhtml+xml", timeout=25)
+        p = Parser()
+        p.feed(raw.decode("utf-8", "ignore"))
+        sections = {k: [clean(" ".join(v))] for k, v in p.sections.items() if clean(" ".join(v))}
+        alltext = clean(" ".join(" ".join(v) for v in p.sections.values()))
+        if len(alltext) >= 9000:
+            return {
+                "source_type": "PMC HTML",
+                "source_url": final,
+                "fulltext_chars": len(alltext),
+                "sections": sections,
+                "tables_raw": [],
+                "alltext": alltext,
+            }
+    except Exception:
+        pass
+    return None
 
 
 class Parser(HTMLParser):
