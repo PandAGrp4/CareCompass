@@ -16,37 +16,57 @@ export default function HomePage() {
       </header>
 
       <section className="home-logo-banner">
-        <img
-          className="home-logo"
-          src="/carecompass-logo-color.webp"
-          alt="CareCompass LLC logo"
-        />
-      </section>
+  <img
+    className="home-logo"
+    src="/carecompass-emblem.jpeg"
+    alt="CareCompass compass emblem"
+  />
 
-      <section className="welcome-hero">
-        <p className="eyebrow">
-          WELCOME TO CARECOMPASS
-        </p>
+  <div className="home-brand-text">
+    <h2 className="home-brand-name">
+      CareCompass LLC.
+    </h2>
 
-        <h1>
-          Find the right kind of care for your
-          health needs.
-        </h1>
+    <p className="home-brand-tagline">
+      Guiding you toward the right care
+    </p>
+  </div>
+</section>
 
-        <p className="welcome-description">
-          CareCompass uses information you provide,
-          health research, and specialist-care data
-          to help identify medical specialties that
-          may be relevant to you.
-        </p>
+      
+<section className="welcome-hero">
+  <div className="welcome-hero-content">
+    <p className="eyebrow">
+      WELCOME TO CARECOMPASS
+    </p>
 
-        <Link
-          className="primary-link-button"
-          to="/intake"
-        >
-          Get Started
-        </Link>
-      </section>
+    <h1>
+      Find the right kind of care for your health needs.
+    </h1>
+
+    <p className="welcome-description">
+      CareCompass uses information you provide,
+      health research, and specialist-care data
+      to help identify medical specialties that
+      may be relevant to you.
+    </p>
+
+    <Link
+      className="primary-link-button"
+      to="/intake"
+    >
+      Get Started
+    </Link>
+  </div>
+
+  <div className="welcome-hero-image">
+    <img
+      src="/carecompass-consultation.png"
+      alt="Doctor having a friendly consultation with a patient"
+    />
+  </div>
+</section>
+
 
       <section className="how-it-works">
         <p className="eyebrow">HOW IT WORKS</p>
