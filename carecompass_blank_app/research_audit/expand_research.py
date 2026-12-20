@@ -177,6 +177,55 @@ def pubmed_batch(ids):
     return out
 
 
+
+def europepmc_search(term, page_size=100, max_pages=4):
+    """Search Europe PMC's own full-text index; returns PubMed-like metadata dicts."""
+    out = []
+    cursor = "*"
+    for _ in range(max_pages):
+        query = f"({term}) AND OPEN_ACCESS:Y AND HAS_FT:Y AND FIRST_PDATE:[2010-01-01 TO 2026-12-31]"
+        params = {
+            "query": query,
+            "format": "json",
+            "pageSize": str(page_size),
+            "resultType": "core",
+            "cursorMark": cursor,
+        }
+        url = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?" + urllib.parse.urlencode(params)
+        _, _, raw = request(url, "application/json", timeout=35, max_bytes=12_000_000)
+        obj = json.loads(raw.decode("utf-8", "ignore"))
+        results = obj.get("resultList", {}).get("result", [])
+        for x in results:
+            pmid = str(x.get("pmid") or "").strip()
+            pmcid = str(x.get("pmcid") or "").strip() or None
+            if not pmid or not pmcid:
+                continue
+            pubtypes = x.get("pubTypeList", {}).get("pubType", []) if isinstance(x.get("pubTypeList"), dict) else []
+            authors = []
+            if isinstance(x.get("authorList"), dict):
+                for a in x["authorList"].get("author", []):
+                    name = clean(" ".join(v for v in [a.get("firstName"), a.get("lastName")] if v)) or a.get("collectiveName")
+                    if name:
+                        authors.append(name)
+            out.append({
+                "pmid": pmid,
+                "title": clean(x.get("title")),
+                "year": int(x.get("pubYear")) if str(x.get("pubYear") or "").isdigit() else None,
+                "authors": authors,
+                "affiliations": [],
+                "doi": x.get("doi"),
+                "pmcid": pmcid,
+                "journal": x.get("journalTitle"),
+                "publication_types": pubtypes,
+                "grants": [],
+                "coi": "",
+            })
+        nxt = obj.get("nextCursorMark")
+        if not nxt or nxt == cursor or not results:
+            break
+        cursor = nxt
+    return out
+
 def fulltext_xml(pmcid):
     if not pmcid:
         return None
@@ -605,11 +654,7 @@ def main():
     accepted = []
     counts = {}
     for specialist_name, specialist_id, quota, base_query in SPECIALISTS:
-        ids = esearch(base_query, retmax=220)
-        metas = []
-        for i in range(0, len(ids), 80):
-            metas.extend(pubmed_batch(ids[i:i+80]))
-            time.sleep(.25)
+        metas = europepmc_search(base_query, page_size=100, max_pages=4)
         got = 0
         for meta in metas:
             pmid = str(meta["pmid"])
@@ -654,11 +699,7 @@ def main():
     # preserving the assigned specialist of the source query.
     if len(accepted) < 100:
         for specialist_name, specialist_id, _, base_query in SPECIALISTS:
-            ids = esearch(base_query, retmax=320)
-            metas = []
-            for i in range(0, len(ids), 80):
-                metas.extend(pubmed_batch(ids[i:i+80]))
-                time.sleep(.2)
+            metas = europepmc_search(base_query, page_size=100, max_pages=5)
             for meta in metas:
                 if len(accepted) >= 100:
                     break
