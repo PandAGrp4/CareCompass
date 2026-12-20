@@ -666,13 +666,18 @@ def fulltext_batch(metas):
             emit("PMC_BATCH_ERROR", {"requested": len(batch), "error": str(e), "first_pmcid": batch[0] if batch else None})
             continue
         articles = ([root] if root.tag.endswith("article") else []) + list(root.findall(".//article"))
-        for article in articles:
+        for pos, article in enumerate(articles):
             pmcid = None
             for aid in article.findall(".//article-id"):
-                if aid.attrib.get("pub-id-type") == "pmc":
+                if aid.attrib.get("pub-id-type") in ("pmc", "pmcid"):
                     raw_pmc = text(aid)
                     pmcid = raw_pmc if raw_pmc.upper().startswith("PMC") else "PMC" + raw_pmc
                     break
+            # NCBI's multi-PMC efetch sometimes omits a PMC article-id in the returned
+            # article node. The response preserves request order, so use the paired
+            # requested PMCID only when the article-id is absent.
+            if not pmcid and pos < len(batch):
+                pmcid = batch[pos]
             if not pmcid:
                 continue
             sections, tables = {}, []
