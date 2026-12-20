@@ -703,12 +703,42 @@ def fulltext_batch(metas):
         time.sleep(.7)
     return out
 
+
+def specialist_relevant(title, specialist):
+    t = (title or "").lower()
+    diabetes = re.search(r"diabet|glyc(?:a|e)mi|insulin|glucose|hba1c|metabolic", t)
+    rules = {
+        "Audiologist": r"hearing|audi|vestib|cochle|deaf|sensorineural",
+        "Dentist": r"periodont|dental|oral|tooth|teeth|xerost|gingiv",
+        "Dermatologist": r"skin|cutaneous|dermat|prurit|wound|ulcer|microneedle",
+        "Endocrinologist": r"diabet|glyc(?:a|e)mi|insulin|glucose|hba1c|continuous glucose|dka|ketoacidosis|autoantibod|lada",
+        "Ophthalmologist": r"retin|ophthalm|ocular|vision|visual|fundus|macular|eye",
+        "Nephrologist": r"kidney|renal|nephro|albumin|egfr|chronic kidney",
+        "Neurologist": r"neuropath|neurolog|nerve|neural|painful diabetic|vibration|gait|balance|autonomic",
+        "Physical Trainer": r"exercise|physical activ|walking|mobility|fitness|muscle|sarcopen|strength|training|sedentary",
+        "Podiatrist": r"diabetic foot|foot ulcer|foot care|offload|amputation|plantar|charcot|lower extremity",
+        "Primary Care Physician": r"primary care|family medicine|general practice|pharmacist|telehealth|telemedicine|self-management|care management|screening|health system|nurse-delivered|digital coaching",
+        "Registered Dietitian": r"diet|nutrition|meal|food|carbohydrate|protein|fibre|fiber|snack|bread|dietary",
+    }
+    pattern = rules.get(specialist)
+    if not pattern or not re.search(pattern, t):
+        return False
+    # Specialty-specific title signal plus a diabetes/metabolic signal is required,
+    # except for PCP titles where the PubMed diabetes query plus explicit care-setting
+    # wording can establish direct relevance.
+    if specialist == "Primary Care Physician":
+        return bool(diabetes or re.search(r"diabet", t))
+    return bool(diabetes)
+
+
 def validate_candidates(metas, used, specialist_name, specialist_id, quota):
     candidates = []
     local_seen = set()
     for meta in metas:
         pmid = str(meta.get("pmid") or "")
         if not pmid or pmid in used or pmid in local_seen or not acceptable_meta(meta):
+            continue
+        if not specialist_relevant(meta.get("title", ""), specialist_name):
             continue
         local_seen.add(pmid)
         candidates.append(meta)
