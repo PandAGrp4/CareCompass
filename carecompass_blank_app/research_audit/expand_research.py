@@ -248,6 +248,8 @@ def fulltext_xml(pmcid):
                 if len(s) > 40:
                     tables.append(s)
             alltext = clean(" ".join(article.itertext()))
+            if not out:
+                emit("PMC_ARTICLE_DEBUG", {"pmcid": pmcid, "chars": len(alltext), "title": text(article.find(".//article-title"))[:120]})
             if len(alltext) >= 9000:
                 return {
                     "source_type": "Europe PMC XML",
