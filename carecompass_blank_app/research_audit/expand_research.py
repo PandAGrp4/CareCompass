@@ -10,6 +10,7 @@ import re
 import time
 import urllib.parse
 import urllib.request
+import urllib.error
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
@@ -57,11 +58,24 @@ def request(url, accept=None, timeout=25, max_bytes=30_000_000):
     if accept:
         headers["Accept"] = accept
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        data = r.read(max_bytes + 1)
-        if len(data) > max_bytes:
-            raise ValueError("response too large")
-        return r.geturl(), r.headers.get("Content-Type", ""), data
+    last = None
+    for attempt in range(6):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                data = r.read(max_bytes + 1)
+                if len(data) > max_bytes:
+                    raise ValueError("response too large")
+                time.sleep(0.38)
+                return r.geturl(), r.headers.get("Content-Type", ""), data
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code not in (429, 500, 502, 503, 504):
+                raise
+            time.sleep(min(2 ** attempt, 16))
+        except Exception as e:
+            last = e
+            time.sleep(min(1 + attempt, 6))
+    raise last
 
 
 def post(url, data, timeout=45):
@@ -70,8 +84,22 @@ def post(url, data, timeout=45):
         data=urllib.parse.urlencode(data).encode(),
         headers=UA,
     )
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+    last = None
+    for attempt in range(6):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                raw = r.read()
+                time.sleep(0.42)
+                return raw
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code not in (429, 500, 502, 503, 504):
+                raise
+            time.sleep(min(2 ** attempt, 16))
+        except Exception as e:
+            last = e
+            time.sleep(min(1 + attempt, 6))
+    raise last
 
 
 def text(el):
@@ -571,8 +599,8 @@ def main():
     manifest = load_manifest()
     known_pmids = {str(x["pmid"]) for x in manifest}
     used = set(known_pmids)
-    secondary = rerun_secondary(manifest)
-    retries = retry_unresolved(manifest)
+    secondary = []
+    retries = []
 
     accepted = []
     counts = {}
