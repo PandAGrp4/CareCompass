@@ -654,7 +654,13 @@ def main():
     accepted = []
     counts = {}
     for specialist_name, specialist_id, quota, base_query in SPECIALISTS:
-        metas = europepmc_search(base_query, page_size=100, max_pages=4)
+        emit("SEARCH_START", {"specialist": specialist_name, "target": quota})
+        ids = esearch(base_query, retmax=180)
+        emit("SEARCH_IDS", {"specialist": specialist_name, "ids": len(ids)})
+        metas = []
+        for i in range(0, len(ids), 60):
+            metas.extend(pubmed_batch(ids[i:i+60]))
+            time.sleep(.7)
         got = 0
         for meta in metas:
             pmid = str(meta["pmid"])
@@ -699,7 +705,11 @@ def main():
     # preserving the assigned specialist of the source query.
     if len(accepted) < 100:
         for specialist_name, specialist_id, _, base_query in SPECIALISTS:
-            metas = europepmc_search(base_query, page_size=100, max_pages=5)
+            ids = esearch(base_query, retmax=260)
+            metas = []
+            for i in range(0, len(ids), 60):
+                metas.extend(pubmed_batch(ids[i:i+60]))
+                time.sleep(.7)
             for meta in metas:
                 if len(accepted) >= 100:
                     break
