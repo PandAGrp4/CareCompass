@@ -659,9 +659,12 @@ def fulltext_batch(metas):
                 "db": "pmc", "id": ",".join(ids), "retmode": "xml", "tool": "CareCompass",
             }, timeout=70)
             root = ET.fromstring(raw)
-        except Exception:
+            emit("PMC_BATCH_DEBUG", {"requested": len(batch), "root_tag": root.tag, "article_nodes": len(root.findall(".//article")), "bytes": len(raw), "first_pmcid": batch[0] if batch else None})
+        except Exception as e:
+            emit("PMC_BATCH_ERROR", {"requested": len(batch), "error": str(e), "first_pmcid": batch[0] if batch else None})
             continue
-        for article in root.findall(".//article"):
+        articles = ([root] if root.tag.endswith("article") else []) + list(root.findall(".//article"))
+        for article in articles:
             pmcid = None
             for aid in article.findall(".//article-id"):
                 if aid.attrib.get("pub-id-type") == "pmc":
