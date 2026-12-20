@@ -25,4 +25,4 @@ COPY migrate_intake.py migrate_research_standard.py export_research_audit.py inp
 COPY --from=inputs /spec/input_contract.json ./
 COPY --from=frontend /frontend/dist ./frontend/dist
 
-CMD ["sh", "-c", "python migrate_intake.py && python migrate_research_standard.py && python export_research_audit.py && exec gunicorn --bind 0.0.0.0:${PORT:-8000} app:app"]
+CMD ["sh", "-c", "python migrate_intake.py && python migrate_research_standard.py && exec gunicorn --bind 0.0.0.0:${PORT:-8000} app:app"]
