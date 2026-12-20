@@ -14,6 +14,7 @@ import urllib.error
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 try:
     from pypdf import PdfReader
@@ -644,6 +645,53 @@ def retry_unresolved(manifest):
     return results
 
 
+
+def validate_candidates(metas, used, specialist_name, specialist_id, quota):
+    candidates = []
+    local_seen = set()
+    for meta in metas:
+        pmid = str(meta.get("pmid") or "")
+        if not pmid or pmid in used or pmid in local_seen or not acceptable_meta(meta):
+            continue
+        local_seen.add(pmid)
+        candidates.append(meta)
+        if len(candidates) >= 120:
+            break
+    accepted = []
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        futures = {ex.submit(fulltext_xml, meta["pmcid"]): meta for meta in candidates}
+        for fut in as_completed(futures):
+            if len(accepted) >= quota:
+                break
+            meta = futures[fut]
+            try:
+                ft = fut.result()
+            except Exception:
+                continue
+            if not ft:
+                continue
+            rec = normalize(meta, ft, specialist_name, specialist_id)
+            if len(rec["evidence"]["methods_excerpt"]) < 350 or len(rec["evidence"]["results_excerpt"]) < 250:
+                continue
+            comp = completeness(rec)
+            if comp < 1/3:
+                continue
+            rec["specialist_name"] = specialist_name
+            rec["specialist_id"] = specialist_id
+            rec["completeness"] = round(comp, 4)
+            rec["screening_quality"] = {
+                "pubmed_indexed": True,
+                "pmc_fulltext": True,
+                "primary_human_study": True,
+                "methods_results_present": True,
+                "deduplicated_against_prior_154": True,
+                "minimum_field_threshold": "1/3",
+            }
+            accepted.append(rec)
+            used.add(str(meta["pmid"]))
+            emit("NEW100_JSON", rec)
+    return accepted
+
 def main():
     manifest = load_manifest()
     known_pmids = {str(x["pmid"]) for x in manifest}
@@ -661,43 +709,9 @@ def main():
         for i in range(0, len(ids), 60):
             metas.extend(pubmed_batch(ids[i:i+60]))
             time.sleep(.7)
-        got = 0
-        for meta in metas:
-            pmid = str(meta["pmid"])
-            if pmid in used or not acceptable_meta(meta):
-                continue
-            try:
-                ft = fulltext_xml(meta["pmcid"])
-            except Exception:
-                continue
-            if not ft:
-                continue
-            rec = normalize(meta, ft, specialist_name, specialist_id)
-            methods_len = len(rec["evidence"]["methods_excerpt"])
-            results_len = len(rec["evidence"]["results_excerpt"])
-            if methods_len < 350 or results_len < 250:
-                continue
-            comp = completeness(rec)
-            if comp < 1/3:
-                continue
-            rec["specialist_name"] = specialist_name
-            rec["specialist_id"] = specialist_id
-            rec["completeness"] = round(comp, 4)
-            rec["screening_quality"] = {
-                "pubmed_indexed": True,
-                "pmc_fulltext": True,
-                "primary_human_study": True,
-                "methods_results_present": True,
-                "deduplicated_against_prior_154": True,
-                "minimum_field_threshold": "1/3",
-            }
-            accepted.append(rec)
-            used.add(pmid)
-            got += 1
-            emit("NEW100_JSON", rec)
-            if got >= quota:
-                break
-            time.sleep(.10)
+        batch = validate_candidates(metas, used, specialist_name, specialist_id, quota)
+        accepted.extend(batch)
+        got = len(batch)
         counts[specialist_name] = got
         emit("CATEGORY_SUMMARY", {"specialist": specialist_name, "target": quota, "accepted": got})
 
@@ -710,36 +724,12 @@ def main():
             for i in range(0, len(ids), 60):
                 metas.extend(pubmed_batch(ids[i:i+60]))
                 time.sleep(.7)
-            for meta in metas:
-                if len(accepted) >= 100:
-                    break
-                pmid = str(meta["pmid"])
-                if pmid in used or not acceptable_meta(meta):
-                    continue
-                try:
-                    ft = fulltext_xml(meta["pmcid"])
-                except Exception:
-                    continue
-                if not ft:
-                    continue
-                rec = normalize(meta, ft, specialist_name, specialist_id)
-                if len(rec["evidence"]["methods_excerpt"]) < 350 or len(rec["evidence"]["results_excerpt"]) < 250:
-                    continue
-                comp = completeness(rec)
-                if comp < 1/3:
-                    continue
-                rec["specialist_name"] = specialist_name
-                rec["specialist_id"] = specialist_id
-                rec["completeness"] = round(comp, 4)
-                rec["screening_quality"] = {
-                    "pubmed_indexed": True, "pmc_fulltext": True, "primary_human_study": True,
-                    "methods_results_present": True, "deduplicated_against_prior_154": True,
-                    "minimum_field_threshold": "1/3", "quota_fill": True,
-                }
-                accepted.append(rec)
-                used.add(pmid)
-                counts[specialist_name] = counts.get(specialist_name, 0) + 1
-                emit("NEW100_JSON", rec)
+            need = 100 - len(accepted)
+            batch = validate_candidates(metas, used, specialist_name, specialist_id, need)
+            for rec in batch:
+                rec["screening_quality"]["quota_fill"] = True
+            accepted.extend(batch)
+            counts[specialist_name] = counts.get(specialist_name, 0) + len(batch)
             if len(accepted) >= 100:
                 break
 
