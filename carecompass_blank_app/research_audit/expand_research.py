@@ -668,7 +668,8 @@ def fulltext_batch(metas):
             pmcid = None
             for aid in article.findall(".//article-id"):
                 if aid.attrib.get("pub-id-type") == "pmc":
-                    pmcid = "PMC" + text(aid)
+                    raw_pmc = text(aid)
+                    pmcid = raw_pmc if raw_pmc.upper().startswith("PMC") else "PMC" + raw_pmc
                     break
             if not pmcid:
                 continue
