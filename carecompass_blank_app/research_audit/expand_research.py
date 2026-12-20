@@ -107,7 +107,7 @@ def text(el):
 
 
 def esearch(term, retmax=180):
-    full = f"({term}) AND "pubmed pmc"[sb] AND humans[MeSH Terms] AND 2010:2026[dp] NOT (Review[pt] OR Meta-Analysis[pt] OR Editorial[pt] OR Letter[pt] OR Comment[pt] OR Case Reports[pt])"
+    full = f'({term}) AND "pubmed pmc"[sb] AND humans[MeSH Terms] AND 2010:2026[dp] NOT (Review[pt] OR Meta-Analysis[pt] OR Editorial[pt] OR Letter[pt] OR Comment[pt] OR Case Reports[pt])'
     raw = post(f"{EUTILS}/esearch.fcgi", {
         "db": "pubmed", "term": full, "retmode": "json", "retmax": str(retmax),
         "sort": "pub date", "tool": "CareCompass",
