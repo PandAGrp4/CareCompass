@@ -3,4 +3,6 @@ WORKDIR /app
 COPY carecompass_blank_app/requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt
 COPY carecompass_blank_app/research_cluster_audit.py /app/research_cluster_audit.py
-CMD ["python","/app/research_cluster_audit.py"]
+COPY carecompass_blank_app/research_model_common.py /app/research_model_common.py
+COPY carecompass_blank_app/train_research_model.py /app/train_research_model.py
+CMD ["python","/app/train_research_model.py"]
