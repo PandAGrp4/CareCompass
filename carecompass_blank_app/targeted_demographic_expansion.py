@@ -72,37 +72,40 @@ def get_known_pmids():
 def bmi_info(blob):
     s=base.clean(blob)
     patterns=[
+        # Tables that report completeness first: "BMI 37 (100%) 21.5 ± 3.5".
+        r"\bBMI\s+\d{1,7}\s*\(\s*\d{1,3}(?:\.\d+)?\s*%\s*\)\s+(\d{2}(?:\.\d+)?)\s*(?:±|\+/-)\s*(\d{1,2}(?:\.\d+)?)",
+        r"\bbody mass index\s+\d{1,7}\s*\(\s*\d{1,3}(?:\.\d+)?\s*%\s*\)\s+(\d{2}(?:\.\d+)?)\s*(?:±|\+/-)\s*(\d{1,2}(?:\.\d+)?)",
         r"\bBMI(?:\s*\(?kg\s*/?\s*m\s*(?:2|²)\)?)?\s*(?:,|:|=)?\s*(\d{2}(?:\.\d+)?)\s*(?:±|\+/-)\s*(\d{1,2}(?:\.\d+)?)",
         r"\bbody mass index(?:\s*\(?kg\s*/?\s*m\s*(?:2|²)\)?)?\s*(?:,|:|=)?\s*(\d{2}(?:\.\d+)?)\s*(?:±|\+/-)\s*(\d{1,2}(?:\.\d+)?)",
         r"\bmean\s+BMI(?:\s*\(?kg\s*/?\s*m\s*(?:2|²)\)?)?\s*(?:was|of|:|=)?\s*(\d{2}(?:\.\d+)?)",
-        r"\bBMI(?:\s*\(?kg\s*/?\s*m\s*(?:2|²)\)?)?\s*(?:was|mean)?\s*[:=]?\s*(\d{2}(?:\.\d+)?)\s*\(",
     ]
     for p in patterns:
         m=re.search(p,s,re.I)
-        if not m: continue
+        if not m:
+            continue
         mean=float(m.group(1))
         if 12 <= mean <= 70:
             sd=float(m.group(2)) if m.lastindex and m.lastindex >= 2 and m.group(2) else None
             return mean,sd,m.group(0)
     return None,None,None
 
-
 def table_age_info(tables):
     blob=base.clean(" ".join(tables))
     mean,amin,amax=base.age_info(blob)
     if mean is None:
-        pats=[
+        patterns=[
+            # Tables that report completeness first: "Age 37 (100%) 14.0 ± 2.6".
+            r"\bAge\s+\d{1,7}\s*\(\s*\d{1,3}(?:\.\d+)?\s*%\s*\)\s+(\d{1,3}(?:\.\d+)?)\s*(?:±|\+/-)",
             r"\bAge\s*(?:\(years?\)|,?\s*years?)?\s*(?:mean\s*±\s*SD)?\s*[:=]?\s*(\d{1,3}(?:\.\d+)?)\s*(?:±|\+/-)",
-            r"\bAge\s*(?:\(years?\)|,?\s*years?)?\s*(\d{1,3}(?:\.\d+)?)\s*\(",
         ]
-        for p in pats:
+        for p in patterns:
             m=re.search(p,blob,re.I)
             if m:
                 val=float(m.group(1))
                 if 0 <= val <= 100:
-                    mean=val; break
+                    mean=val
+                    break
     return mean,amin,amax
-
 
 def baseline_tables(tables):
     preferred=[]
@@ -126,9 +129,14 @@ def explicit_sex_distribution(tables):
         if not m: continue
         n1,p1,n2,p2=int(m.group(1)),float(m.group(2)),int(m.group(3)),float(m.group(4))
         if not (0 <= p1 <=100 and 0 <= p2 <=100 and 80 <= p1+p2 <= 120): continue
+        total=n1+n2
+        if total <= 0:
+            continue
+        pct1=round(100.0*n1/total,2)
+        pct2=round(100.0*n2/total,2)
         if idx==3:
-            return {"female":{"n":n1,"percent":p1},"male":{"n":n2,"percent":p2}}
-        return {"male":{"n":n1,"percent":p1},"female":{"n":n2,"percent":p2}}
+            return {"female":{"n":n1,"percent":pct1},"male":{"n":n2,"percent":pct2}}
+        return {"male":{"n":n1,"percent":pct1},"female":{"n":n2,"percent":pct2}}
     m=re.search(r"\bMen\s*\(n\s*=\s*(\d{1,7})\)\s+Women\s*\(n\s*=\s*(\d{1,7})\)",blob,re.I)
     if m:
         male,female=int(m.group(1)),int(m.group(2)); total=male+female
