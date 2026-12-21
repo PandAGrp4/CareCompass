@@ -304,31 +304,46 @@ def _severity_token(text):
     if not text:
         return None
 
-    # Very explicit high-severity phrases first.
-    if re.search(
-        r"\badvanced\b|\bsevere\b|\bproliferative\b|\besrd\b|end[- ]stage|"
-        r"\bstage\s*[45]\b|\bgrade\s*[3-5]\b|\bwagner\s*(?:grade\s*)?[3-5]\b",
+    # CKD/DKD stage has a broadly interpretable progression.
+    m = re.search(
+        r"\b(?:ckd|chronic kidney disease|diabetic kidney disease)\s*stage\s*([1-5])(?:[ab])?\b",
         text,
-    ):
+    )
+    if m:
+        stage = int(m.group(1))
+        if stage <= 2:
+            return 0.0
+        if stage == 3:
+            return 0.5
         return 1.0
 
-    # Intermediate disease. Bare nonproliferative retinopathy is treated as
-    # intermediate only when no stronger severity modifier is present.
-    if re.search(
-        r"\bmoderate\b|\bstage\s*[23]\b|\bgrade\s*2\b|"
-        r"\bwagner\s*(?:grade\s*)?2\b|\bnon[- ]?proliferative\b",
-        text,
-    ):
-        return 0.5
+    # Wagner/Texas diabetic-foot grades.
+    m = re.search(r"\b(?:wagner|texas)\s*(?:grade|stage)?\s*([0-5])\b", text)
+    if m:
+        grade = int(m.group(1))
+        if grade <= 1:
+            return 0.0
+        if grade == 2:
+            return 0.5
+        return 1.0
 
-    if re.search(
-        r"\bearly\b|\bmild\b|\bstage\s*1\b|\bgrade\s*[01]\b|"
-        r"\bwagner\s*(?:grade\s*)?[01]\b",
+    if "proliferative diabetic retinopathy" in text:
+        return 1.0
+
+    # Severity adjectives must occur with a complication/disease context.
+    if not re.search(
+        r"retinopathy|neuropathy|nephropathy|periodontitis|foot ulcer|diabetic foot|kidney disease|npdr",
         text,
     ):
+        return None
+
+    if re.search(r"\badvanced\b|\bsevere\b", text):
+        return 1.0
+    if re.search(r"\bmoderate\b|\bnon[- ]?proliferative\b|\bnpdr\b", text):
+        return 0.5
+    if re.search(r"\bearly\b|\bmild\b", text):
         return 0.0
     return None
-
 
 def canonical_severity(value):
     """Map only unambiguous severity evidence to Early/Intermediate/Advanced.
