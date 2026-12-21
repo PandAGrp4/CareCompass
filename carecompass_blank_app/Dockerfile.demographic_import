@@ -1,0 +1,7 @@
+FROM python:3.12-slim
+WORKDIR /app
+COPY carecompass_blank_app/requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r /app/requirements.txt
+COPY carecompass_blank_app/import_demographic_research.py /app/import_demographic_research.py
+COPY carecompass_blank_app/research_targeted /app/research_targeted
+CMD ["python","/app/import_demographic_research.py"]
