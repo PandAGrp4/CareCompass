@@ -5,4 +5,6 @@ RUN pip install --no-cache-dir -r /app/requirements.txt
 COPY carecompass_blank_app/research_cluster_audit.py /app/research_cluster_audit.py
 COPY carecompass_blank_app/research_model_common.py /app/research_model_common.py
 COPY carecompass_blank_app/train_research_model.py /app/train_research_model.py
+COPY carecompass_blank_app/research_model.py /app/research_model.py
+COPY carecompass_blank_app/verify_research_model.py /app/verify_research_model.py
 CMD ["python","/app/train_research_model.py"]
