@@ -161,6 +161,39 @@ def build_profiles(studies, patient_rows, demographic_profiles, specialist_map):
         if age is not None and not 0 <= age <= 100:
             age = None
 
+        title_text = (study.get("study_name") or "").casefold()
+        if "gestational" in title_text or "prediabet" in title_text or "pre-diabet" in title_text:
+            excluded.append({
+                "case_study_id": case_id,
+                "reason": "outside_supported_diabetes_population",
+            })
+            continue
+
+        upper_age_candidates = []
+        if demographic and demographic.get("age_max") is not None:
+            try:
+                upper_age_candidates.append(float(demographic["age_max"]))
+            except (TypeError, ValueError):
+                pass
+        for row in rows:
+            if row.get("age_max") is not None:
+                try:
+                    upper_age_candidates.append(float(row["age_max"]))
+                except (TypeError, ValueError):
+                    pass
+        maximum_reported_age = max(upper_age_candidates) if upper_age_candidates else None
+        pediatric_title = bool(re.search(r"\bchild|adolesc|pediatric|paediatric|youth\b", title_text))
+        pediatric_only = (
+            (age is not None and age < 18 and (maximum_reported_age is None or maximum_reported_age < 20))
+            or (pediatric_title and (age is None or age < 20))
+        )
+        if pediatric_only:
+            excluded.append({
+                "case_study_id": case_id,
+                "reason": "pediatric_only_population_outside_intake_scope",
+            })
+            continue
+
         bmi = _clean_bmi(demographic.get("mean_bmi") if demographic else None)
 
         merged_rows = list(rows)
@@ -753,6 +786,11 @@ def concise_summary(model, excluded):
         "selected_k": model["selected_k"],
         "weighted_silhouette": model["validation"]["selected_weighted_silhouette"],
         "candidate_models": model["validation"]["candidates"],
+        "overall_severity_counts": dict(sorted(Counter(
+            str(profile["features"]["severity_level"])
+            for profile in model["profiles"]
+            if profile["features"]["severity_level"] is not None
+        ).items())),
         "clusters": [{
             "cluster_id": cluster["cluster_id"],
             "size": cluster["size"],
