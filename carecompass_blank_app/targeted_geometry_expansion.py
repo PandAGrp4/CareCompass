@@ -36,6 +36,12 @@ def known_pmids():
                 if x.get("pmid"): out.add(str(x["pmid"]))
     return out
 
+def eligible_diabetes_cohort(meta):
+    title=(meta.get("title") or "").casefold()
+    if "gestational" in title or "prediabet" in title or "pre-diabet" in title:
+        return False
+    return bool(re.search(r"\\btype\\s*[12]\\b|\\bt[12]d\\b|\\bdiabetic\\b", title))
+
 def build_record(meta,ft):
     rec=base.normalize(meta,ft,"Demographic Reference",None)
     tables=ft.get("tables_raw",[])
@@ -99,14 +105,14 @@ def main():
     for i in range(0,len(ids),70):
         metas.extend(base.pubmed_batch(ids[i:i+70]))
         time.sleep(.6)
-    metas=[m for m in metas if str(m.get("pmid")) not in used and base.acceptable_meta(m)]
+    metas=[m for m in metas if str(m.get("pmid")) not in used and base.acceptable_meta(m) and eligible_diabetes_cohort(m)]
     # Recent papers first only as a tie breaker; richness decides acceptance.
     metas.sort(key=lambda m:(-(m.get("year") or 0),str(m.get("pmid"))))
     base.emit("GEOMETRY_METADATA_POOL",{"acceptable_metadata":len(metas)})
 
     candidates=[]
     # Work in chunks so we can stop once there is a large enough rich pool.
-    for start in range(0,min(len(metas),420),60):
+    for start in range(0,len(metas),60):
         batch=metas[start:start+60]
         ftmap=base.fulltext_batch(batch)
         for meta in batch:
@@ -114,16 +120,16 @@ def main():
             if not ft: continue
             rec=build_record(meta,ft)
             f=rec["targeted_demographic_fields"]
-            # Geometry papers must have a directly extractable age and BMI and
-            # at least one further contextual field.
-            if not f["age"] or not f["bmi"] or rec["targeted_field_count"]<3:
+            # Condition is already a model feature, so a directly extractable
+            # age + BMI pair is sufficient geometry. Extra context improves ranking.
+            if not f["age"] or not f["bmi"]:
                 continue
             if rec["completeness"]<1/3:
                 continue
             if len(rec["evidence"]["methods_excerpt"])<300 or len(rec["evidence"]["results_excerpt"])<200:
                 continue
             candidates.append(rec)
-        if len(candidates)>=90:
+        if len(candidates)>=120:
             break
 
     candidates.sort(key=lambda r:(-score(r),-r["targeted_field_count"],-(r["study"].get("publication_year") or 0)))
