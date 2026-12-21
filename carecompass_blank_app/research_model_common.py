@@ -20,12 +20,10 @@ FEATURE_WEIGHTS = {
     "condition_group": 0.40,
     "age_years": 0.30,
     "male_fraction": 0.15,
-    "race_distribution": 0.10,
-    "duration_years": 0.05,
+    "race_distribution": 0.15,
 }
 TOTAL_FEATURE_WEIGHT = sum(FEATURE_WEIGHTS.values())
 AGE_RANGE = 100.0
-DURATION_RANGE = 50.0
 MISSING_OVERLAP_PENALTY = 0.15
 
 
@@ -280,12 +278,7 @@ def distance(profile_a, profile_b, return_overlap=False):
         weighted += weight * min(l1 / 2.0, 1.0)
         used += weight
 
-    left = profile_a.get("duration_years")
-    right = profile_b.get("duration_years")
-    if left is not None and right is not None:
-        weight = FEATURE_WEIGHTS["duration_years"]
-        weighted += weight * min(abs(float(left) - float(right)) / DURATION_RANGE, 1.0)
-        used += weight
+
 
     if used <= 0:
         result = 1.0
@@ -300,13 +293,6 @@ def distance(profile_a, profile_b, return_overlap=False):
 def user_profile(data):
     """Convert future intake data into the same feature vocabulary without touching the database."""
     age = data.get("age_at_intake")
-    duration = None
-    if age is not None and data.get("age_at_diagnosis") is not None:
-        try:
-            duration = max(0.0, float(age) - float(data["age_at_diagnosis"]))
-        except (TypeError, ValueError):
-            duration = None
-
     sex = _text(data.get("sex_at_birth")).casefold()
     male_fraction = 1.0 if sex == "male" else 0.0 if sex == "female" else None
 
@@ -339,5 +325,4 @@ def user_profile(data):
         "age_years": age,
         "male_fraction": male_fraction,
         "race_distribution": race_distribution,
-        "duration_years": duration,
     }
