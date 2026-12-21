@@ -75,9 +75,26 @@ def _cluster_matches(user, model):
     return rows
 
 
-def _specialist_matches(user, model):
+def _cluster_specialist_support(model, cluster_matches):
+    similarity = {row["cluster_id"]: float(row["similarity"]) for row in cluster_matches}
+    denominator = sum(value * value for value in similarity.values()) or 1.0
+    support = defaultdict(float)
+    for cluster in model["clusters"]:
+        rows = cluster.get("specialist_support") or []
+        if not rows:
+            continue
+        maximum = max(float(row.get("cluster_evidence_share") or 0.0) for row in rows) or 1.0
+        cluster_weight = similarity.get(cluster["cluster_id"], 0.0) ** 2
+        for row in rows:
+            relative = float(row.get("cluster_evidence_share") or 0.0) / maximum
+            support[row["specialist"]] += cluster_weight * relative
+    return {name: min(value / denominator, 1.0) for name, value in support.items()}
+
+
+def _specialist_matches(user, model, cluster_matches):
     evidence = defaultdict(list)
     total_support = defaultdict(int)
+    cluster_support = _cluster_specialist_support(model, cluster_matches)
 
     for paper in model["profiles"]:
         if not paper["specialists"]:
@@ -119,11 +136,13 @@ def _specialist_matches(user, model):
             if quality_total else 0.0
         )
         breadth = min(1.0, log1p(total_support[specialist]) / log1p(12.0))
-        ranking_score = match * (0.75 + 0.25 * breadth)
+        cluster_score = cluster_support.get(specialist, 0.0)
+        ranking_score = 0.55 * match + 0.35 * cluster_score + 0.10 * breadth
 
         ranked.append({
             "specialist": specialist,
             "research_match_score": round(100.0 * match, 1),
+            "cluster_support_score": round(100.0 * cluster_score, 1),
             "ranking_score": round(100.0 * ranking_score, 1),
             "mean_feature_overlap": round(overlap, 3),
             "supporting_studies_total": total_support[specialist],
@@ -158,7 +177,7 @@ def score_demographics(data, model):
     """
     profile = user_profile(data)
     clusters = _cluster_matches(profile, model)
-    specialists = _specialist_matches(profile, model)
+    specialists = _specialist_matches(profile, model, clusters)
     return {
         "model_version": model.get("model_version") or model.get("_model_version"),
         "model_family": model["model_family"],
@@ -167,8 +186,10 @@ def score_demographics(data, model):
         "cluster_matches": clusters,
         "specialist_matches": specialists,
         "interpretation": (
-            "Research-match scores measure similarity to published study cohorts and "
-            "the breadth/quality of specialist evidence. They are not calibrated "
+            "Research-match scores measure similarity to published study cohorts; "
+            "cluster-support scores measure how strongly matched clusters point toward "
+            "each specialist; ranking scores combine similarity, cluster support, and "
+            "evidence breadth. They are not calibrated "
             "probabilities, diagnoses, or automatic referral decisions."
         ),
         "race_ethnicity_policy": (
