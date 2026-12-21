@@ -113,17 +113,35 @@ export default function ResultsPage({ surveyResult }) {
             {recommendations?.length ? (
               <>
                 <p className="intro-copy">
-                  Start with primary care, then review the specialists below in order.
-                  This is a suggested order for discussion based on your answers.
-                  Your care team can advise on timing.
+                  Start with primary care. The discussion topics below combine your
+                  reported health concerns with diabetes preventive-care guidelines.
+                  Specialist clusters summarize similar research-survey profiles, but
+                  cannot estimate your chance of needing a specialist. A clinician
+                  should decide whether and when referrals are appropriate.
                 </p>
                 <ol className="care-plan">
                   {recommendations.map((item) => (
                     <li className="results-panel" key={item.specialist}>
                       <h3>{item.specialist}</h3>
-                      <p><strong>Why it’s recommended</strong> {item.why}</p>
+                      {item.discussion_level && (
+                        <p className="eyebrow">{item.discussion_level}</p>
+                      )}
+                      <p><strong>Why it’s suggested</strong> {item.why}</p>
                       <p><strong>What they do</strong> {item.role}</p>
                       <p><strong>Next step</strong> {item.next_step}</p>
+                      {item.model_context && (
+                        <div className="report-note">
+                          <p><strong>Research profile:</strong> Assigned to group{" "}
+                            {item.model_context.cluster_id} of the{" "}
+                            {item.model_context.specialist_model} clustering model.
+                            This is descriptive, not a probability or referral score.
+                          </p>
+                          {item.model_context.matched_factors?.length > 0 && (
+                            <p>Patterns shared with the group:{" "}
+                              {item.model_context.matched_factors.join(", ")}.</p>
+                          )}
+                        </div>
+                      )}
                       {item.source && (
                         <p><a href={item.source}>Learn about {item.specialist.toLowerCase()} care</a></p>
                       )}
