@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
-import ClusterReport from "./ClusterReport.jsx";
 import BrandStamp from "./BrandStamp.jsx";
 
 const sections = [
@@ -69,7 +68,6 @@ export default function ResultsPage({ surveyResult }) {
     sessionStorage.getItem("carecompass_completed_survey") === patientId;
   const answers = surveyResult?.patientId === patientId ? surveyResult.answers : null;
   const recommendations = answers ? surveyResult.recommendations : null;
-  const report = answers ? surveyResult.clusterReport : null;
   const heading = useRef(null);
 
   useEffect(() => {
@@ -96,9 +94,6 @@ export default function ResultsPage({ surveyResult }) {
             {patientId ? "Complete your health survey to finish." : "Start with the intake form, then complete the health survey."}
           </p>
         )}
-        {surveySaved && report?.length > 0 && (
-          <a href="#cluster-report">View your cluster report</a>
-        )}
         {!surveySaved && (
           <Link className="results-action" to={patientId ? "/survey" : "/intake"}>
             {patientId ? "Continue to health survey" : "Start intake"}
@@ -115,9 +110,7 @@ export default function ResultsPage({ surveyResult }) {
                 <p className="intro-copy">
                   Start with primary care. The discussion topics below combine your
                   reported health concerns with diabetes preventive-care guidelines.
-                  Specialist clusters summarize similar research-survey profiles, but
-                  cannot estimate your chance of needing a specialist. A clinician
-                  should decide whether and when referrals are appropriate.
+                  A clinician should decide whether and when referrals are appropriate.
                 </p>
                 <ol className="care-plan">
                   {recommendations.map((item) => (
@@ -129,19 +122,6 @@ export default function ResultsPage({ surveyResult }) {
                       <p><strong>Why it’s suggested</strong> {item.why}</p>
                       <p><strong>What they do</strong> {item.role}</p>
                       <p><strong>Next step</strong> {item.next_step}</p>
-                      {item.model_context && (
-                        <div className="report-note">
-                          <p><strong>Research profile:</strong> Assigned to group{" "}
-                            {item.model_context.cluster_id} of the{" "}
-                            {item.model_context.specialist_model} clustering model.
-                            This is descriptive, not a probability or referral score.
-                          </p>
-                          {item.model_context.matched_factors?.length > 0 && (
-                            <p>Patterns shared with the group:{" "}
-                              {item.model_context.matched_factors.join(", ")}.</p>
-                          )}
-                        </div>
-                      )}
                       {item.source && (
                         <p><a href={item.source}>Learn about {item.specialist.toLowerCase()} care</a></p>
                       )}
@@ -153,7 +133,6 @@ export default function ResultsPage({ surveyResult }) {
               <p className="notice">Your care plan is available on the page that opens after a successful survey submission.</p>
             )}
           </section>
-          {report?.length > 0 && <ClusterReport rows={report} />}
           <section aria-labelledby="survey-summary-title">
             <h2 id="survey-summary-title">Your survey answers</h2>
             {answers ? (
