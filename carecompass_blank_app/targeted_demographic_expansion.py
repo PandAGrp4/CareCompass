@@ -69,27 +69,109 @@ def bmi_info(blob):
     return None,None,None
 
 
-def percent_or_count(label_pattern, blob):
-    s=base.clean(blob)
-    candidates=[
-        rf"(?:{label_pattern})[^.;|]{{0,55}}?(\d{{1,6}})\s*\((\d{{1,3}}(?:\.\d+)?)\s*%\)",
-        rf"(?:{label_pattern})[^.;|]{{0,55}}?(\d{{1,3}}(?:\.\d+)?)\s*%",
+def table_age_info(tables):
+    blob=base.clean(" ".join(tables))
+    mean,amin,amax=base.age_info(blob)
+    if mean is None:
+        pats=[
+            r"\bAge\s*(?:\(years?\)|,?\s*years?)?\s*(?:mean\s*±\s*SD)?\s*[:=]?\s*(\d{1,3}(?:\.\d+)?)\s*(?:±|\+/-)",
+            r"\bAge\s*(?:\(years?\)|,?\s*years?)?\s*(\d{1,3}(?:\.\d+)?)\s*\(",
+        ]
+        for p in pats:
+            m=re.search(p,blob,re.I)
+            if m:
+                val=float(m.group(1))
+                if 0 <= val <= 100:
+                    mean=val; break
+    return mean,amin,amax
+
+
+def baseline_tables(tables):
+    preferred=[]
+    for t in tables:
+        low=t.casefold()
+        if any(x in low for x in ("baseline","characteristics","demographic","medical history","comorbid")):
+            preferred.append(t)
+    return preferred or tables[:8]
+
+
+def explicit_sex_distribution(tables):
+    blob=base.clean(" ".join(baseline_tables(tables)))
+    pair_patterns=[
+        r"\bMale\s+Female\s+(\d{1,7})\s*\((\d{1,3}(?:\.\d+)?)\s*%?\)\s+(\d{1,7})\s*\((\d{1,3}(?:\.\d+)?)\s*%?\)",
+        r"\bMen\s+Women\s+(\d{1,7})\s*\((\d{1,3}(?:\.\d+)?)\s*%?\)\s+(\d{1,7})\s*\((\d{1,3}(?:\.\d+)?)\s*%?\)",
+        r"\bMale\b[^.;|]{0,25}?(\d{1,7})\s*\((\d{1,3}(?:\.\d+)?)\s*%?\)[^.;|]{0,50}?\bFemale\b[^.;|]{0,25}?(\d{1,7})\s*\((\d{1,3}(?:\.\d+)?)\s*%?\)",
+        r"\bFemale\b[^.;|]{0,25}?(\d{1,7})\s*\((\d{1,3}(?:\.\d+)?)\s*%?\)[^.;|]{0,50}?\bMale\b[^.;|]{0,25}?(\d{1,7})\s*\((\d{1,3}(?:\.\d+)?)\s*%?\)",
     ]
-    for p in candidates:
-        m=re.search(p,s,re.I)
-        if m:
-            if len(m.groups()) >= 2 and m.group(2) is not None:
-                return {"n":int(m.group(1)),"percent":float(m.group(2))}
-            return {"percent":float(m.group(1))}
+    for idx,p in enumerate(pair_patterns):
+        m=re.search(p,blob,re.I)
+        if not m: continue
+        n1,p1,n2,p2=int(m.group(1)),float(m.group(2)),int(m.group(3)),float(m.group(4))
+        if not (0 <= p1 <=100 and 0 <= p2 <=100 and 80 <= p1+p2 <= 120): continue
+        if idx==3:
+            return {"female":{"n":n1,"percent":p1},"male":{"n":n2,"percent":p2}}
+        return {"male":{"n":n1,"percent":p1},"female":{"n":n2,"percent":p2}}
+    m=re.search(r"\bMen\s*\(n\s*=\s*(\d{1,7})\)\s+Women\s*\(n\s*=\s*(\d{1,7})\)",blob,re.I)
+    if m:
+        male,female=int(m.group(1)),int(m.group(2)); total=male+female
+        if total:
+            return {"male":{"n":male,"percent":round(100*male/total,2)},"female":{"n":female,"percent":round(100*female/total,2)}}
+    # A single explicit percentage is useful only when it states the cohort composition.
+    m=re.search(r"\b(?:participants|patients|cohort)[^.;]{0,80}?\b(\d{1,3}(?:\.\d+)?)\s*%\s+(?:were\s+)?(male|female|men|women)\b",blob,re.I)
+    if m:
+        pct=float(m.group(1)); label=m.group(2).casefold()
+        if 0<=pct<=100:
+            male=pct if label in ("male","men") else 100-pct
+            return {"male":{"percent":round(male,2)},"female":{"percent":round(100-male,2)}}
     return None
 
 
-def comorbidity_info(blob):
+def explicit_race_distribution(tables):
+    blob=base.clean(" ".join(baseline_tables(tables)))
+    labels=[
+        ("White","white"),("Black","black"),("African American","black"),
+        ("Hispanic","hispanic"),("Latino","hispanic"),("Asian","asian"),
+        ("American Indian","american_indian"),("Alaska Native","alaska_native"),
+        ("Native Hawaiian","native_hawaiian"),("Pacific Islander","pacific_islander"),
+    ]
     out={}
-    for key,pat in COMMON_COMORBIDITIES.items():
-        val=percent_or_count(pat,blob)
-        if val:
-            out[key]=val
+    for label,key in labels:
+        # Require the demographic label to be immediately followed by n(%) or a percent.
+        p1=rf"\b{re.escape(label)}\b\s+(\d{{1,7}})\s*\((\d{{1,3}}(?:\.\d+)?)\s*%?\)"
+        p2=rf"\b{re.escape(label)}\b\s+(\d{{1,3}}(?:\.\d+)?)\s*%"
+        m=re.search(p1,blob,re.I)
+        if m:
+            pct=float(m.group(2))
+            if 0<=pct<=100: out[key]={"n":int(m.group(1)),"percent":pct}
+            continue
+        m=re.search(p2,blob,re.I)
+        if m:
+            pct=float(m.group(1))
+            if 0<=pct<=100: out[key]={"percent":pct}
+    return out or None
+
+
+def comorbidity_info(tables):
+    out={}
+    for table in baseline_tables(tables):
+        low=table.casefold()
+        if "95% ci" in low and not any(x in low for x in ("baseline","characteristics","comorbid","medical history")):
+            continue
+        for key,pat in COMMON_COMORBIDITIES.items():
+            patterns=[
+                rf"(?:{pat})\s+(\d{{1,7}})\s*\((\d{{1,3}}(?:\.\d+)?)\s*%?\)",
+                rf"(?:{pat})\s+(\d{{1,3}}(?:\.\d+)?)\s*%",
+            ]
+            for p in patterns:
+                m=re.search(p,table,re.I)
+                if not m: continue
+                if m.lastindex==2:
+                    pct=float(m.group(2))
+                    if 0<=pct<=100: out[key]={"n":int(m.group(1)),"percent":pct}
+                else:
+                    pct=float(m.group(1))
+                    if 0<=pct<=100: out[key]={"percent":pct}
+                break
     return out or None
 
 
@@ -108,38 +190,6 @@ def severity_info(blob):
     return found or None
 
 
-def explicit_sex_distribution(blob):
-    existing,_=base.distributions(blob)
-    if existing:
-        return existing
-    s=base.clean(blob)
-    out={}
-    for label,key in [("male","male"),("men","male"),("female","female"),("women","female")]:
-        m=re.search(rf"\b{label}\b[^.;|]{{0,35}}?(\d{{1,3}}(?:\.\d+)?)\s*%",s,re.I)
-        if m:
-            out[key]={"percent":float(m.group(1))}
-    return out or None
-
-
-def explicit_race_distribution(blob):
-    _,existing=base.distributions(blob)
-    if existing:
-        return existing
-    s=base.clean(blob)
-    labels=[
-        ("White","white"),("Black","black"),("African American","black"),
-        ("Hispanic","hispanic"),("Latino","hispanic"),("Asian","asian"),
-        ("American Indian","american_indian"),("Alaska Native","alaska_native"),
-        ("Native Hawaiian","native_hawaiian"),("Pacific Islander","pacific_islander"),
-    ]
-    out={}
-    for label,key in labels:
-        m=re.search(rf"\b{re.escape(label)}\b[^.;|]{{0,35}}?(\d{{1,3}}(?:\.\d+)?)\s*%",s,re.I)
-        if m:
-            out[key]={"percent":float(m.group(1))}
-    return out or None
-
-
 def enhance(meta,ft,specialist_name,specialist_id):
     rec=base.normalize(meta,ft,specialist_name,specialist_id)
     tables=base.clean(" ".join(ft.get("tables_raw",[])[:24]))
@@ -149,10 +199,14 @@ def enhance(meta,ft,specialist_name,specialist_id):
     baseline=base.clean(tables+" "+methods+" "+results)
     patient=rec["patient_data"][0]
 
-    bmi,bmi_sd,bmi_source=bmi_info(baseline)
-    sex=explicit_sex_distribution(tables+" "+results+" "+methods)
-    race=explicit_race_distribution(tables+" "+results+" "+methods)
-    comorb=comorbidity_info(tables+" "+results+" "+methods)
+    mean_age,age_min,age_max=table_age_info(ft.get("tables_raw",[]))
+    if mean_age is not None: patient["mean_age"]=mean_age
+    if age_min is not None: patient["age_min"]=age_min
+    if age_max is not None: patient["age_max"]=age_max
+    bmi,bmi_sd,bmi_source=bmi_info(base.clean(" ".join(baseline_tables(ft.get("tables_raw",[])))))
+    sex=explicit_sex_distribution(ft.get("tables_raw",[]))
+    race=explicit_race_distribution(ft.get("tables_raw",[]))
+    comorb=comorbidity_info(ft.get("tables_raw",[]))
     severity=severity_info(tables+" "+results+" "+methods)
 
     if sex: patient["sex_distribution"]=sex
