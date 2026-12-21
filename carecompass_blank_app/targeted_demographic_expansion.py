@@ -142,6 +142,28 @@ def explicit_sex_distribution(tables):
         male,female=int(m.group(1)),int(m.group(2)); total=male+female
         if total:
             return {"male":{"n":male,"percent":round(100*male/total,2)},"female":{"n":female,"percent":round(100*female/total,2)}}
+    # Baseline tables often report one sex and leave the complement implicit.
+    single_patterns=[
+        (r"\\b(?:sex|gender)[^.;|]{0,24}?\\bmale\\b[^.;|]{0,18}?(\\d{1,7})\\s*\\((\\d{1,3}(?:\\.\\d+)?)\\s*%?\\)","male"),
+        (r"\\b(?:sex|gender)[^.;|]{0,24}?\\bfemale\\b[^.;|]{0,18}?(\\d{1,7})\\s*\\((\\d{1,3}(?:\\.\\d+)?)\\s*%?\\)","female"),
+        (r"\\bmale\\b\\s*(?:,?\\s*n\\s*\\(%\\))?\\s*(\\d{1,7})\\s*\\((\\d{1,3}(?:\\.\\d+)?)\\s*%?\\)","male"),
+        (r"\\bfemale\\b\\s*(?:,?\\s*n\\s*\\(%\\))?\\s*(\\d{1,7})\\s*\\((\\d{1,3}(?:\\.\\d+)?)\\s*%?\\)","female"),
+    ]
+    for pat,label in single_patterns:
+        m=re.search(pat,blob,re.I)
+        if not m:
+            continue
+        n=int(m.group(1)); pct=float(m.group(2))
+        if not (0 < pct <= 100):
+            continue
+        total=max(n,round(n*100.0/pct))
+        other=max(total-n,0)
+        if label=="male":
+            return {"male":{"n":n,"percent":round(pct,2)},
+                    "female":{"n":other,"percent":round(100-pct,2)}}
+        return {"female":{"n":n,"percent":round(pct,2)},
+                "male":{"n":other,"percent":round(100-pct,2)}}
+
     # A single explicit percentage is useful only when it states the cohort composition.
     m=re.search(r"\b(?:participants|patients|cohort)[^.;]{0,80}?\b(\d{1,3}(?:\.\d+)?)\s*%\s+(?:were\s+)?(male|female|men|women)\b",blob,re.I)
     if m:
