@@ -83,7 +83,7 @@ class ApiTests(unittest.TestCase):
             self.assertNotIn(private, response.get_data(as_text=True))
         self.assertEqual(
             [card["specialist"] for card in response.get_json()["recommendations"]],
-            ["Primary care provider"],
+            ["Primary care provider", "Eye care professional", "Registered dietitian", "Dentist"],
         )
         args = save_survey.call_args.args
         self.assertEqual(args[0], 42)
@@ -104,10 +104,14 @@ class ApiTests(unittest.TestCase):
         cards = response.get_json()["recommendations"]
         self.assertEqual(
             [card["specialist"] for card in cards],
-            ["Primary care provider", "Eye care professional", "Podiatrist",
-             "Nephrologist", "Physical therapist", "Audiologist", "Dentist"],
+            ["Primary care provider", "Podiatrist", "Eye care professional",
+             "Nephrologist", "Physical therapist", "Audiologist", "Dentist",
+             "Registered dietitian"],
         )
         self.assertTrue(all(card["why"] and card["role"] and card["next_step"] for card in cards))
+        self.assertTrue(all(card["discussion_level"] for card in cards))
+        self.assertTrue(any(card.get("model_context") for card in cards))
+        self.assertNotIn("probability", response.get_json()["recommendations"][0])
         save_survey.assert_called_once()
 
     @patch("app.database.save_patient_survey")
