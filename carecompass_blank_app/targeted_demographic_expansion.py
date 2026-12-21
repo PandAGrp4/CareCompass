@@ -44,6 +44,24 @@ SEVERITY_PATTERNS = [
 ]
 
 
+
+def direct_specialist_support(title,specialist):
+    t=(title or "").casefold()
+    rules={
+        "Primary Care Physician":r"primary care|family medicine|general practice|care management|primary health|community health",
+        "Endocrinologist":r"endocrin|diabetes clinic|glyc(?:a|e)mic control|insulin|continuous glucose|hba1c|diabetes management|metabolic control",
+        "Ophthalmologist":r"retin|ophthalm|ocular|vision|fundus|macular|eye",
+        "Nephrologist":r"kidney|renal|nephro|albumin|egfr",
+        "Neurologist":r"neuropath|neurolog|nerve|neural|autonomic|gait|balance",
+        "Podiatrist":r"diabetic foot|foot ulcer|foot care|offload|amputation|plantar|charcot|lower extremity",
+        "Physical Trainer":r"exercise|physical activ|walking|mobility|fitness|muscle|sarcopen|strength|training|sedentary",
+        "Registered Dietitian":r"diet|nutrition|meal|food|carbohydrate|protein|fibre|fiber|dietary",
+        "Dentist":r"periodont|dental|oral|tooth|teeth|xerost|gingiv",
+        "Dermatologist":r"skin|cutaneous|dermat|prurit|wound|ulcer",
+        "Audiologist":r"hearing|audi|vestib|cochle|deaf|sensorineural",
+    }
+    return bool(re.search(rules[specialist],t,re.I))
+
 def get_known_pmids():
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
         with conn.cursor() as cur:
@@ -292,6 +310,7 @@ def main():
                 continue
             rec["specialist_name"]=specialist_name
             rec["specialist_id"]=specialist_id
+            rec["specialist_support_eligible"]=direct_specialist_support(meta.get("title",""),specialist_name)
             rec["screening_quality"]={
                 "pubmed_indexed":True,"pmc_fulltext":True,"primary_human_study":True,
                 "methods_results_present":True,"deduplicated_against_live_database":True,
@@ -324,6 +343,7 @@ def main():
                 if rec["completeness"]>=1/3 and rec["targeted_field_count"]>=2 and rec["demographic_priority_count"]>=1:
                     rec["specialist_name"]=specialist_name
                     rec["specialist_id"]=specialist_id
+                    rec["specialist_support_eligible"]=direct_specialist_support(meta.get("title",""),specialist_name)
                     rec["screening_quality"]={"pubmed_indexed":True,"pmc_fulltext":True,"primary_human_study":True,
                         "methods_results_present":True,"deduplicated_against_live_database":True,
                         "minimum_field_threshold":"1/3","targeted_demographic_research":True,"quota_fill":True}
