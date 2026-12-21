@@ -40,7 +40,7 @@ def eligible_diabetes_cohort(meta):
     title=(meta.get("title") or "").casefold()
     if "gestational" in title or "prediabet" in title or "pre-diabet" in title:
         return False
-    return bool(re.search(r"\\btype\\s*[12]\\b|\\bt[12]d\\b|\\bdiabetic\\b", title))
+    return bool(re.search(r"\btype\s*[12]\b|\bt[12]d\b|\bdiabetic\b",title))
 
 def build_record(meta,ft):
     rec=base.normalize(meta,ft,"Demographic Reference",None)
