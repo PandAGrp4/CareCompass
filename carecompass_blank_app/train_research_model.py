@@ -16,7 +16,6 @@ from psycopg.types.json import Jsonb
 
 from research_model_common import (
     AGE_RANGE,
-    DURATION_RANGE,
     FEATURE_WEIGHTS,
     MISSING_OVERLAP_PENALTY,
     RACE_CATEGORIES,
@@ -94,23 +93,16 @@ def build_profiles(studies, patient_rows, specialist_map):
         )
 
         ages = []
-        durations = []
         for row in rows:
             age = numeric_center(row, "mean_age", "median_age", "age_min", "age_max")
             if age is not None and 0 <= age <= 100:
                 ages.append(age)
-            duration = numeric_center(
-                row, "years_since_diagnosis", "years_since_diagnosis", "duration_min", "duration_max"
-            )
-            if duration is not None and 0 <= duration <= 80:
-                durations.append(duration)
 
         feature_profile = {
             "condition_group": condition,
             "age_years": _median_or_none(ages),
             "male_fraction": merge_sex_evidence(rows),
             "race_distribution": merge_race_evidence(rows),
-            "duration_years": _median_or_none(durations),
         }
         feature_count = profile_feature_count(feature_profile)
         if feature_count < MIN_FEATURE_FAMILIES:
@@ -288,7 +280,6 @@ def summarize_clusters(profiles, selected):
         condition_counts = Counter(p["features"]["condition_group"] for p in members)
         status_counts = Counter(p["verification_status"] or "unknown" for p in members)
         ages = [p["features"]["age_years"] for p in members if p["features"]["age_years"] is not None]
-        durations = [p["features"]["duration_years"] for p in members if p["features"]["duration_years"] is not None]
         sex = [p["features"]["male_fraction"] for p in members if p["features"]["male_fraction"] is not None]
 
         support = defaultdict(lambda: {"study_count": 0, "weighted_support": 0.0})
@@ -326,8 +317,6 @@ def summarize_clusters(profiles, selected):
             "sex_coverage": len(sex),
             "average_race_distribution": average_race(members),
             "race_coverage": sum(p["features"]["race_distribution"] is not None for p in members),
-            "median_duration_years": round(median(durations), 2) if durations else None,
-            "duration_coverage": len(durations),
             "verification_status_counts": dict(sorted(status_counts.items())),
             "specialist_support": specialist_support,
         })
@@ -401,7 +390,6 @@ def build_model(connection):
         "features": {
             "weights": FEATURE_WEIGHTS,
             "age_range_years": AGE_RANGE,
-            "duration_range_years": DURATION_RANGE,
             "missing_overlap_penalty": MISSING_OVERLAP_PENALTY,
             "race_categories": list(RACE_CATEGORIES),
             "coverage": feature_coverage,
@@ -526,8 +514,6 @@ def concise_summary(model, excluded):
             "median_male_fraction": c["median_male_fraction"],
             "sex_coverage": c["sex_coverage"],
             "race_coverage": c["race_coverage"],
-            "median_duration_years": c["median_duration_years"],
-            "duration_coverage": c["duration_coverage"],
             "top_specialists": c["specialist_support"][:5],
             "medoid_pmid": c["medoid_pmid"],
             "medoid_title": c["medoid_title"],
