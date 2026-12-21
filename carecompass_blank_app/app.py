@@ -8,7 +8,7 @@ from flask import Flask, jsonify, request, send_from_directory, session
 import psycopg
 
 import database
-from care_plan import build_care_plan
+from research_recommendations import build_research_informed_care_plan
 from model_inputs import prepare_inputs
 from specialist_clusters import cluster_report
 from cluster_model import get_cluster_results
@@ -162,14 +162,14 @@ def api_save_patient_survey(patient_id):
         data = validate_survey(request.get_json(silent=True))
         intake = database.get_input_context(patient_id)
         inputs = prepare_inputs(intake, data)
-        # Keep the model vectors on the server. Recommendations still use survey rules.
+        # Keep model vectors on the server; clusters are context, not risk scores.
         readiness = {
             "version": inputs["version"],
             "prepared": list(inputs["prepared"]),
             "skipped": inputs["skipped"],
         }
-        recommendations = build_care_plan(data)
         report = cluster_report(inputs)
+        recommendations = build_research_informed_care_plan(data, intake, report)
         database.save_patient_survey(patient_id, data)
         return (
             jsonify(patient_id=str(patient_id), status="saved", recommendations=recommendations,
