@@ -326,18 +326,21 @@ def load_data():
     targeted=load_jsonl_glob("demographic_targeted_clean_*.jsonl")
     geometry=load_jsonl_glob("geometry_reference_*.jsonl")
     existing=load_jsonl_glob("existing_demographic_enrichment_*.jsonl")
+    context=load_jsonl_glob("clinical_context_*.jsonl")
     # Manifest files don't match the numbered patterns because patterns end in *.jsonl,
     # so exclude anything without the expected full-record key structure.
     targeted=[x for x in targeted if isinstance(x,dict) and "study" in x]
     geometry=[x for x in geometry if isinstance(x,dict) and "study" in x]
     existing=[x for x in existing if isinstance(x,dict) and "case_study_id" in x]
-    return targeted,geometry,existing
+    context=[x for x in context if isinstance(x,dict) and "study" in x]
+    return targeted,geometry,existing,context
 
 def main():
-    targeted,geometry,existing=load_data()
+    targeted,geometry,existing,context=load_data()
     if len(targeted)!=44: raise RuntimeError(f"Expected 44 cleaned targeted papers, got {len(targeted)}")
     if len(geometry)!=19: raise RuntimeError(f"Expected 19 geometry papers, got {len(geometry)}")
     if len(existing)!=108: raise RuntimeError(f"Expected 108 existing enrichments, got {len(existing)}")
+    if len(context)!=30: raise RuntimeError(f"Expected 30 clinical-context papers, got {len(context)}")
 
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
       with conn.cursor() as cur:
@@ -357,6 +360,7 @@ def main():
         for source_kind,origin,records in [
             ("targeted_specialist","targeted_demographic",targeted),
             ("geometry_reference","demographic_geometry",geometry),
+            ("clinical_context_reference","clinical_context",context),
         ]:
           for rec in records:
             case_id=find_existing(rec,maps)
