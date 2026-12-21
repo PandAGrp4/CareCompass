@@ -36,11 +36,12 @@ COMMON_COMORBIDITIES = {
 }
 
 SEVERITY_PATTERNS = [
-    r"\b(?:CKD|chronic kidney disease)\s*stage\s*[1-5](?:[ab])?\b",
-    r"\b(?:stage|grade)\s*[1-5](?:[ab])?\b",
-    r"\b(?:mild|moderate|severe|advanced)\s+(?:diabetic\s+)?(?:retinopathy|neuropathy|nephropathy|periodontitis|ulcer|kidney disease)\b",
-    r"\b(?:Wagner|Texas)\s+(?:grade|stage)?\s*\d\b",
-    r"\b(?:nonproliferative|proliferative)\s+diabetic\s+retinopathy\b",
+    r"\b(?:CKD|chronic kidney disease|diabetic kidney disease)\s*stage\s*[1-5](?:[ab])?\b",
+    r"\b(?:mild|moderate|severe|advanced)\s+(?:non[- ]?proliferative\s+)?(?:diabetic\s+)?(?:retinopathy|neuropathy|nephropathy|periodontitis|foot ulcer|diabetic foot ulcer|kidney disease)\b",
+    r"\b(?:mild|moderate|severe)\s+NPDR\b",
+    r"\bproliferative\s+diabetic\s+retinopathy\b",
+    r"\b(?:Wagner|Texas)\s+(?:grade|stage)?\s*[0-5]\b",
+    r"\b(?:diabetic\s+)?(?:foot|ulcer)\s+(?:Wagner|Texas)?\s*(?:grade|stage)\s*[0-5]\b",
 ]
 
 
