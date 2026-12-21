@@ -41,11 +41,37 @@ def norm_doi(value):
 def norm_title(value):
     return re.sub(r"\s+"," ",re.sub(r"[^a-z0-9]+"," ",(value or "").casefold())).strip()
 
+def explicit_condition_from_title(title):
+    s=(title or "").casefold()
+    if re.search(r"\btype\s*1\b|\bt1d\b",s):
+        return ("Type 1 Diabetes",1)
+    if re.search(r"\btype\s*2\b|\bt2d\b",s):
+        return ("Type 2 Diabetes",2)
+    return (None,None)
+
 def condition_id(subtype,title):
-    s=f"{subtype or ''} {title or ''}".casefold()
+    explicit,explicit_id=explicit_condition_from_title(title)
+    if explicit_id is not None:
+        return explicit_id
+    s=(subtype or "").casefold()
     if re.search(r"\btype\s*1\b|\bt1d\b",s): return 1
     if re.search(r"\btype\s*2\b|\bt2d\b",s): return 2
     return None
+
+def resolved_subtype(study):
+    explicit,_=explicit_condition_from_title(study.get("study_name"))
+    return explicit or study.get("condition_subtype") or "Diabetes"
+
+def repair_condition_fields(cur,case_id,rec):
+    explicit,explicit_id=explicit_condition_from_title(rec.get("study",{}).get("study_name"))
+    if explicit is None:
+        return False
+    cur.execute(
+        "UPDATE case_studies SET condition_subtype=%s, condition_id=%s, updated_at=now() "
+        "WHERE case_study_id=%s AND (condition_subtype IS DISTINCT FROM %s OR condition_id IS DISTINCT FROM %s)",
+        (explicit,explicit_id,case_id,explicit,explicit_id)
+    )
+    return cur.rowcount > 0
 
 def ensure_profile_table(cur):
     cur.execute("""
@@ -197,7 +223,7 @@ def next_codes(cur):
 
 def insert_study(cur,rec,code,source_kind):
     st=rec["study"]
-    subtype=st.get("condition_subtype") or "Diabetes"
+    subtype=resolved_subtype(st)
     status="fulltext_verified"
     missing={"missing_fields":[k for k in ("publication_year","country","study_design","total_sample_size")
                                if st.get(k) in (None,"")]}
@@ -327,20 +353,23 @@ def load_data():
     geometry=load_jsonl_glob("geometry_reference_*.jsonl")
     existing=load_jsonl_glob("existing_demographic_enrichment_*.jsonl")
     context=load_jsonl_glob("clinical_context_*.jsonl")
+    severity=load_jsonl_glob("severity_balance_*.jsonl")
     # Manifest files don't match the numbered patterns because patterns end in *.jsonl,
     # so exclude anything without the expected full-record key structure.
     targeted=[x for x in targeted if isinstance(x,dict) and "study" in x]
     geometry=[x for x in geometry if isinstance(x,dict) and "study" in x]
     existing=[x for x in existing if isinstance(x,dict) and "case_study_id" in x]
     context=[x for x in context if isinstance(x,dict) and "study" in x]
-    return targeted,geometry,existing,context
+    severity=[x for x in severity if isinstance(x,dict) and "study" in x]
+    return targeted,geometry,existing,context,severity
 
 def main():
-    targeted,geometry,existing,context=load_data()
+    targeted,geometry,existing,context,severity=load_data()
     if len(targeted)!=44: raise RuntimeError(f"Expected 44 cleaned targeted papers, got {len(targeted)}")
     if len(geometry)!=19: raise RuntimeError(f"Expected 19 geometry papers, got {len(geometry)}")
     if len(existing)!=108: raise RuntimeError(f"Expected 108 existing enrichments, got {len(existing)}")
     if len(context)!=30: raise RuntimeError(f"Expected 30 clinical-context papers, got {len(context)}")
+    if len(severity)!=18: raise RuntimeError(f"Expected 18 severity-balance papers, got {len(severity)}")
 
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
       with conn.cursor() as cur:
@@ -356,11 +385,13 @@ def main():
 
         maps=existing_maps(cur); next_code=next_codes(cur)
         stats={"inserted_studies":0,"matched_existing":0,"patient_upserts":0,"care_upserts":0,
-               "specialist_links":0,"payload_upserts":0,"profile_upserts":len(existing)}
+               "specialist_links":0,"payload_upserts":0,"profile_upserts":len(existing),
+               "condition_repairs":0}
         for source_kind,origin,records in [
             ("targeted_specialist","targeted_demographic",targeted),
             ("geometry_reference","demographic_geometry",geometry),
             ("clinical_context_reference","clinical_context",context),
+            ("severity_balance_reference","severity_balance",severity),
         ]:
           for rec in records:
             case_id=find_existing(rec,maps)
@@ -373,6 +404,8 @@ def main():
                 if st.get("pmid"): maps[0][str(st["pmid"])]=case_id
                 if norm_doi(st.get("doi")): maps[1][norm_doi(st["doi"])]=case_id
                 if norm_title(st.get("study_name")): maps[2][norm_title(st["study_name"])]=case_id
+            if repair_condition_fields(cur,case_id,rec):
+                stats["condition_repairs"]+=1
             upsert_patient(cur,case_id,rec,source_kind); stats["patient_upserts"]+=1
             upsert_care_findings(cur,case_id,rec); stats["care_upserts"]+=len(rec.get("care_findings") or [])
             if upsert_specialist(cur,case_id,rec): stats["specialist_links"]+=1
