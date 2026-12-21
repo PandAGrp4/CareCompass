@@ -64,6 +64,13 @@ def infer_subtype(*parts):
 def condition_id(subtype):
     return 1 if subtype=="Type 1 Diabetes" else 2 if subtype=="Type 2 Diabetes" else None
 
+def db_status(item):
+    norm=item.get("normalized") or {}
+    if norm:
+        return "fulltext_reverified" if norm.get("secondary_reverification") else "fulltext_verified"
+    man=item.get("manifest") or {}
+    return "fulltext_unstructured" if man.get("fulltext_recovered") else "metadata_only"
+
 def source_url_for(pmid, raw=None, manifest=None):
     for obj in (raw or {}, manifest or {}):
         u=obj.get("source_url") or obj.get("fulltext_source_url")
@@ -206,7 +213,7 @@ def match_existing(item,maps):
 def study_values(item):
     st=item["study"]
     subtype=st.get("condition_subtype") or infer_subtype(st.get("study_name"),st.get("study_focus"),st.get("study_description"))
-    status=item.get("verification_status") or st.get("verification_status") or "screened_metadata_only"
+    status=db_status(item)
     main={
       "study_name":clean(st.get("study_name")) or f"PubMed {item.get('pmid')}",
       "publication_year":st.get("publication_year"),
@@ -233,7 +240,7 @@ def study_values(item):
       "source_database":clip(st.get("source_database") or "PubMed"),
       "extracted_by":clip(st.get("extracted_by") or "CareCompass research audit",150),
       "verified_by":VERIFY_BY,
-      "verification_status":clip(status,100),
+      "verification_status":clip(status,30),
       "directness":clip(st.get("directness")),
       "schema_version":clip(st.get("schema_version") or "2.0",30),
       "condition_id":condition_id(subtype),
@@ -309,7 +316,7 @@ def upsert_patient(cur,case_id,item,row,idx):
         v=fields[c]
         if c in ("sex_distribution","race_ethnicity_distribution") and v is not None: v=Jsonb(v)
         vals.append(v)
-    vals += [Jsonb(miss),VERIFY_BY,clip(item.get("verification_status"),100)]
+    vals += [Jsonb(miss),VERIFY_BY,db_status(item)]
     update_cols=[c for c in cols if c not in ("case_study_id","source_record_key")]
     sql=f"""INSERT INTO case_study_patient_data ({','.join(cols)}) VALUES ({','.join(['%s']*len(cols))})
             ON CONFLICT (source_record_key) DO UPDATE SET
@@ -345,13 +352,13 @@ def upsert_care(cur,case_id,item,row,idx):
       "p_value":row.get("p_value"),
       "statistical_result":clean(row.get("statistical_result")),
       "result_summary":clean(row.get("result_summary")),
-      "evidence_direction":clip(row.get("evidence_direction") or "unavailable"),
-      "directness":clip(row.get("directness")),
+      "evidence_direction":clip(row.get("evidence_direction") or "unavailable",30),
+      "directness":clip(row.get("directness"),30),
       "source_location":clean(row.get("source_location")),
     }
     miss=missing_payload(fields,["outcome_name","effect_measure","effect_estimate","p_value","statistical_result","evidence_direction"])
     cols=["case_study_id","source_record_key"]+list(fields.keys())+["missing_data","verified_by","verification_status"]
-    vals=[case_id,key]+list(fields.values())+[Jsonb(miss),VERIFY_BY,clip(item.get("verification_status"),100)]
+    vals=[case_id,key]+list(fields.values())+[Jsonb(miss),VERIFY_BY,db_status(item)]
     update_cols=[c for c in cols if c not in ("case_study_id","source_record_key")]
     sql=f"""INSERT INTO case_study_care_findings ({','.join(cols)}) VALUES ({','.join(['%s']*len(cols))})
             ON CONFLICT (source_record_key) DO UPDATE SET
