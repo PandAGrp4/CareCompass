@@ -106,9 +106,9 @@ def race_distribution_from_json(value):
         if not cats:
             continue
         if isinstance(payload, dict):
-            weight = payload.get("percent")
+            weight = payload.get("n")
             if weight is None:
-                weight = payload.get("n")
+                weight = payload.get("percent")
         else:
             weight = payload
         try:
@@ -164,9 +164,9 @@ def sex_fraction_from_json(value):
     for raw_label, payload in value.items():
         label = _text(raw_label).casefold()
         if isinstance(payload, dict):
-            weight = payload.get("percent")
+            weight = payload.get("n")
             if weight is None:
-                weight = payload.get("n")
+                weight = payload.get("percent")
         else:
             weight = payload
         try:
