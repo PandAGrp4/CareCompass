@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import BrandStamp from "./BrandStamp.jsx";
+import ManhattanProviders from "./ManhattanProviders.jsx";
 
 const sections = [
   ["General health", {
@@ -125,6 +126,7 @@ export default function ResultsPage({ surveyResult }) {
                       {item.source && (
                         <p><a href={item.source}>Learn about {item.specialist.toLowerCase()} care</a></p>
                       )}
+                      <ManhattanProviders specialist={item.specialist} />
                     </li>
                   ))}
                 </ol>

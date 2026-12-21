@@ -1,0 +1,233 @@
+{
+  "checkedOn": "2026-12-21",
+  "specialties": {
+    "Primary care provider": {
+      "plural": "primary care providers",
+      "providers": [
+        {
+          "name": "Courtney Jones, DO",
+          "address": "114 W 17th St",
+          "rating": 5,
+          "reviewCount": 28,
+          "url": "https://www.zocdoc.com/doctor/courtney-jones-do-698223"
+        },
+        {
+          "name": "Julia Logan, MD",
+          "address": "252 W 81st St, 2nd Fl",
+          "rating": 5,
+          "reviewCount": 26,
+          "url": "https://www.zocdoc.com/doctor/julia-logan-md-698224"
+        }
+      ]
+    },
+    "Endocrinologist": {
+      "plural": "endocrinologists",
+      "providers": [
+        {
+          "name": "Reshmi Srinath, MD",
+          "address": "5 E 98th St, 3rd Fl",
+          "rating": 5,
+          "reviewCount": 45,
+          "url": "https://www.zocdoc.com/doctor/reshmi-srinath-md-182605"
+        },
+        {
+          "name": "Donald Bergman, MD",
+          "address": "1199 Park Ave, Corner of 94th and Park",
+          "rating": 5,
+          "reviewCount": 9,
+          "url": "https://www.zocdoc.com/doctor/donald-bergman-md-145201"
+        }
+      ]
+    },
+    "Registered dietitian": {
+      "plural": "registered dietitians",
+      "providers": [
+        {
+          "name": "Farah Khan, RDN, CDN",
+          "address": "127 W 30th St",
+          "rating": 5,
+          "reviewCount": 89,
+          "url": "https://www.zocdoc.com/doctor/farah-khan-rdn-cdn-406682"
+        },
+        {
+          "name": "Danielle Falchiere, MS, RDN, CDN",
+          "address": "1350 Ave of the Americas, Suite 264",
+          "rating": 5,
+          "reviewCount": 68,
+          "url": "https://www.zocdoc.com/doctor/danielle-falchiere-ms-rdn-cdn-541922"
+        }
+      ]
+    },
+    "Eye care professional": {
+      "plural": "optometrists",
+      "providers": [
+        {
+          "name": "Katherine Yau, OD",
+          "address": "1 W 34th St, # 402",
+          "rating": 5,
+          "reviewCount": 279,
+          "url": "https://www.zocdoc.com/doctor/katherine-yau-od-643853"
+        },
+        {
+          "name": "Katelyn Neillands, OD",
+          "address": "22 W 13th St",
+          "rating": 5,
+          "reviewCount": 29,
+          "url": "https://www.zocdoc.com/doctor/katelyn-neillands-od-513066"
+        }
+      ]
+    },
+    "Podiatrist": {
+      "plural": "podiatrists",
+      "providers": [
+        {
+          "name": "Madeline Walkner, DPM",
+          "address": "115 E 61st St, Suite 6A",
+          "rating": 5,
+          "reviewCount": 39,
+          "url": "https://www.zocdoc.com/doctor/madeline-walkner-dpm-610420"
+        },
+        {
+          "name": "Sooji Kim, DPM",
+          "address": "233 Broadway, Room 1775",
+          "rating": 5,
+          "reviewCount": 27,
+          "url": "https://www.zocdoc.com/doctor/sooji-kim-dpm-800474"
+        }
+      ]
+    },
+    "Audiologist": {
+      "plural": "audiologists",
+      "providers": [
+        {
+          "name": "Sophie Silvermintz, AuD, CCC-A",
+          "address": "110 W 40th St, Suite 500",
+          "rating": 5,
+          "reviewCount": 52,
+          "url": "https://www.zocdoc.com/doctor/sophie-silvermintz-aud-ccc-a-646569"
+        },
+        {
+          "name": "Eric Nelson, AuD, CCC-A",
+          "address": "421 7th Ave, Suite 310",
+          "rating": 5,
+          "reviewCount": 10,
+          "url": "https://www.zocdoc.com/doctor/eric-nelson-aud-ccc-a-665563"
+        }
+      ]
+    },
+    "Dentist": {
+      "plural": "dentists",
+      "providers": [
+        {
+          "name": "Michael Lorman, DDS",
+          "address": "20 E 46th St, Suite 804",
+          "rating": 5,
+          "reviewCount": 30,
+          "url": "https://www.zocdoc.com/dentist/michael-lorman-dds-576492"
+        },
+        {
+          "name": "Umar Pasha, DDS",
+          "address": "18 E 48th St, Suite 1602",
+          "rating": 5,
+          "reviewCount": 27,
+          "url": "https://www.zocdoc.com/dentist/umar-pasha-dds-786776"
+        }
+      ]
+    },
+    "Neurologist": {
+      "plural": "neurologists",
+      "providers": [
+        {
+          "name": "Rory Abrams, MD",
+          "address": "1000 10th Ave, Suite 10G",
+          "rating": 5,
+          "reviewCount": 32,
+          "url": "https://www.zocdoc.com/doctor/rory-abrams-md-303773"
+        },
+        {
+          "name": "Vanessa Tiongson, MD",
+          "address": "1090 Amsterdam Avenue, 6th Fl Suite 6E",
+          "rating": 5,
+          "reviewCount": 30,
+          "url": "https://www.zocdoc.com/doctor/vanessa-tiongson-md-303771"
+        }
+      ]
+    },
+    "Nephrologist": {
+      "plural": "nephrologists",
+      "providers": [
+        {
+          "name": "Minji Li, MD",
+          "address": "156 William St, 6th Fl",
+          "rating": 5,
+          "reviewCount": 45,
+          "url": "https://www.zocdoc.com/doctor/minji-li-md-454982"
+        },
+        {
+          "name": "Daniil Shimonov, MD",
+          "address": "505 E 70th St, FL 2",
+          "rating": 5,
+          "reviewCount": 14,
+          "url": "https://www.zocdoc.com/doctor/daniil-shimonov-md-454981"
+        }
+      ]
+    },
+    "Dermatologist": {
+      "plural": "dermatologists",
+      "providers": [
+        {
+          "name": "Danielle Dubin, MD",
+          "address": "234 E 85th St, 5th Fl",
+          "rating": 5,
+          "reviewCount": 30,
+          "url": "https://www.zocdoc.com/doctor/danielle-dubin-md-546332"
+        },
+        {
+          "name": "Steven Lee, MD",
+          "address": "108 Delancey St",
+          "rating": 5,
+          "reviewCount": 20,
+          "url": "https://www.zocdoc.com/doctor/steven-lee-md-828212"
+        }
+      ]
+    },
+    "Physical therapist": {
+      "plural": "physical therapists",
+      "providers": [
+        {
+          "name": "Alex Neufeld, DPT, PT",
+          "address": "200 W 57th St, Suite 702",
+          "rating": 5,
+          "reviewCount": 74,
+          "url": "https://www.zocdoc.com/professional/alex-neufeld-dpt-pt-481740"
+        },
+        {
+          "name": "Ashley Houck, DPT, PT",
+          "address": "200 W 57th St, Suite 702",
+          "rating": 5,
+          "reviewCount": 65,
+          "url": "https://www.zocdoc.com/professional/ashley-houck-dpt-pt-481745"
+        }
+      ]
+    },
+    "Physical Trainer": {
+      "plural": "personal trainers",
+      "providers": [
+        {
+          "name": "Jeremy Crow, CSCS, DPT, PT",
+          "address": "10 Columbus Cir, Level C2",
+          "rating": 5,
+          "reviewCount": 44,
+          "url": "https://www.zocdoc.com/professional/jeremy-crow-cscs-dpt-pt-301741"
+        },
+        {
+          "name": "Corina Lambraia, PT, DPT",
+          "address": "161 6th Ave",
+          "rating": 5,
+          "reviewCount": 31,
+          "url": "https://www.zocdoc.com/professional/corina-lambraia-pt-dpt-520376"
+        }
+      ]
+    }
+  }
+}

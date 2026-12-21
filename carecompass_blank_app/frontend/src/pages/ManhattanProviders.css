@@ -1,0 +1,84 @@
+.manhattan-providers {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.manhattan-providers h4 {
+  margin: 0 0 14px;
+  font-size: 1.1rem;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.manhattan-providers h4 span {
+  font-size: 0.9em;
+  color: var(--blue);
+}
+
+.manhattan-providers .provider-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.manhattan-providers .provider-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 18px;
+  border: 1px solid #acd5cf;
+  border-radius: 12px;
+  background: #f2faf8;
+  overflow-wrap: anywhere;
+}
+
+.manhattan-providers h5 {
+  margin: 0 0 2px;
+  font-size: 1rem;
+}
+
+.manhattan-providers .provider-detail {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: #294454;
+  font-size: 0.95rem;
+}
+
+.manhattan-providers svg {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.manhattan-providers .provider-detail svg { margin-top: 0.16em; }
+.manhattan-providers .provider-detail:last-of-type { margin-bottom: 8px; }
+
+.manhattan-providers .provider-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: auto;
+  padding: 10px 16px;
+  min-height: 44px;
+  border-radius: 8px;
+  background: var(--blue);
+  color: white;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.manhattan-providers .provider-link:hover { background: var(--blue-deep); }
+.manhattan-providers .provider-link:focus-visible {
+  outline: 3px solid var(--blue-deep);
+  outline-offset: 3px;
+}
+
+@media (max-width: 720px) {
+  .manhattan-providers .provider-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .manhattan-providers .provider-card { padding: 14px; }
+  .manhattan-providers .provider-link { width: 100%; }
+}
