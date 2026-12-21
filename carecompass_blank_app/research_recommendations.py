@@ -11,6 +11,7 @@ from model_inputs import DIABETES_CONDITIONS
 
 ADA_CARE = "https://diabetesjournals.org/care/article/49/Supplement_1/S61/163931"
 ADA_EYES = "https://diabetesjournals.org/care/article-lookup/doi/10.2337/dc26-S012"
+ADA_FOOT = ADA_EYES
 
 # The physical trainer model is intentionally NOT mapped to physical therapy.
 # The specialties are different, and a training cluster cannot justify PT.
@@ -107,7 +108,7 @@ def build_research_informed_care_plan(answers, intake, report):
             "You reported ankle or toe joint symptoms. A clinician can examine your feet and decide whether specialized foot care is appropriate.",
             "Assesses foot and ankle concerns and preventive foot care.",
             "Ask for a foot examination, particularly if pain or skin changes continue.",
-            ADA_EYES,
+            ADA_FOOT,
         ))
 
     # Strong, self-reported problems control discussion priority. Exploratory
