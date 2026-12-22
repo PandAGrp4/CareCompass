@@ -1,6 +1,7 @@
 """Flask backend for the React app and the fitted clustering demonstration."""
 
 import os
+import re
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -10,7 +11,7 @@ import psycopg
 import database
 from results_recovery import issue_code, recover_patient
 from nearby_doctors import nearest_by_specialty
-from geocoding import geocode_intake
+from geocoding import geocode_intake, geocode
 from research_recommendations import build_research_informed_care_plan
 from model_inputs import prepare_inputs
 from specialist_clusters import cluster_report
@@ -412,6 +413,44 @@ def api_my_survey():
         return jsonify(answers=saved), 200, {"Cache-Control": "no-store"}
     except (database.DatabaseNotConfigured, psycopg.Error):
         return jsonify(message="Could not load saved survey."), 503
+
+
+@app.post("/api/my/doctor-search-location")
+def api_set_my_doctor_search_location():
+    """Set an approximate US ZIP-area search with explicit opt-in and no paid key."""
+    patient_id = _authorized_patient()
+    if patient_id is None:
+        return jsonify(message="Patient session required."), 401
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify(message="A ZIP code is required."), 400
+    zip_code = str(payload.get("zip_code") or "").strip()
+    if not re.fullmatch(r"[0-9]{5}", zip_code):
+        return jsonify(message="Enter a five-digit U.S. ZIP code."), 400
+    if payload.get("consent") is not True:
+        return jsonify(message="Confirm permission to look up your location."), 400
+    try:
+        # Census coordinates may be stored for reuse. Do not store
+        # results subject to Mapbox/Google temporary-use restrictions.
+        from geocoding import _census
+        result = _census(zip_code, "", allow_area=True)
+        if result is None:
+            return jsonify(message="No Census ZIP-area location was found. Try another ZIP."), 422
+        database.set_preferred_search_zip(patient_id, zip_code, result)
+        care = _saved_results(patient_id)
+        matches = nearest_by_specialty(patient_id, care["recommendations"]) if care else None
+        return jsonify(location={
+            "source": "preferred", "zip_code": zip_code,
+            "accuracy": "approximate ZIP-area center",
+            "provider": result.provider,
+        }, nearby=matches), 200, {"Cache-Control": "no-store"}
+    except (database.DatabaseNotConfigured, psycopg.Error):
+        app.logger.error("Could not save preferred ZIP search.")
+        return jsonify(message="ZIP search temporarily unavailable."), 503
+    except Exception as error:
+        # Never expose patient location, query strings or credentials.
+        app.logger.warning("Census ZIP search error: %s", type(error).__name__)
+        return jsonify(message="ZIP lookup temporarily unavailable. Try again."), 503
 
 
 @app.get("/api/my/nearby-doctors")
