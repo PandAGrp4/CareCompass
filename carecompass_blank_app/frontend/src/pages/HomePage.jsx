@@ -57,6 +57,10 @@ export default function HomePage() {
     >
       Get Started
     </Link>
+    <p style={{marginTop: "16px"}}>
+      Already completed a survey? <Link to="/results">Return to my results</Link>
+      {" · "}<Link to="/results/recover">Recover results with my code</Link>
+    </p>
   </div>
 
   <div className="welcome-hero-image">
