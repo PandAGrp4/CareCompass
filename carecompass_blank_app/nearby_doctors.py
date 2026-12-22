@@ -49,10 +49,18 @@ def patient_origin(patient_id):
         if lat is None or lon is None:
             intake = database.get_saved_intake(patient_id)
             result = geocode(home_address(intake), intake["zip_code"])
+            if result is None and intake.get("zip_code"):
+                # An unmatched street address should not suppress a ZIP-area
+                # estimate for a patient who explicitly opted into geocoding.
+                result = geocode(intake["zip_code"][:5], allow_area=True)
+                source = "home_zip_approximate"
             if result is None:
                 return {"status": "location_unavailable", "source": "home"}
             lat, lon = result.latitude, result.longitude
-        source = "home"
+            if result.accuracy == "zcta_center_approximate":
+                source = "home_zip_approximate"
+        if source != "home_zip_approximate":
+            source = "home"
     return {"status": "ok", "source": source, "latitude": float(lat), "longitude": float(lon)}
 
 
