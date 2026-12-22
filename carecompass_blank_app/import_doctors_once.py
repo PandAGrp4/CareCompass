@@ -30,9 +30,16 @@ EXPECTED_SPECIALTIES = {
     7: ("dent",),
     8: ("dermat", "skin"),
     12: ("neuro",),
-    13: ("diet", "nutrition"),
-    14: ("trainer", "exercise", "fitness"),
+    19: ("diet", "nutrition"),
+    17: ("trainer", "exercise", "fitness"),
 }
+SOURCE_TO_DATABASE_SPECIALIST_ID = {13: 19, 14: 17}
+
+
+def target_specialist_id(source_id):
+    return SOURCE_TO_DATABASE_SPECIALIST_ID.get(int(source_id), int(source_id))
+
+
 INSERT_FIELDS = EXPECTED_FIELDS[:-2] + ["office_latitude", "office_longitude"]
 
 
@@ -88,7 +95,7 @@ def main():
                 pk = int(row["doctor_id"])
                 old = existing.get(pk)
                 expected = (row["doctor_first_name"], row["doctor_last_name"],
-                            int(row["specialist_id"]))
+                            target_specialist_id(row["specialist_id"]))
                 if old is not None and old != expected:
                     raise RuntimeError(
                         f"Doctor ID {pk} already belongs to another doctor or specialty"
@@ -115,7 +122,7 @@ def main():
                 values = [
                     int(row["doctor_id"]), row["doctor_last_name"],
                     row["doctor_first_name"], row["doctor_title"],
-                    int(row["specialist_id"]), row["condition_specialization"],
+                    target_specialist_id(row["specialist_id"]), row["condition_specialization"],
                     row["office_business_name"], row["office_street_address"],
                     row["office_city"], row["office_state"],
                     row["office_zip_code"], row["website_link"],
