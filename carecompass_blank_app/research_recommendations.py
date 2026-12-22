@@ -125,7 +125,9 @@ def build_research_informed_care_plan(answers, intake, report):
             return 2
         if name == "Neurologist" and answers["stroke_dx"] == "Yes":
             return 3
-        if name in {"Physical therapist", "Audiologist"} or (
+        if name == "Physical therapist":
+            return 5
+        if name == "Audiologist" or (
             name == "Dentist" and (
                 answers["toothloss"] in {"1-5", "6+_not_all", "all"} or
                 answers["dental_recency"] in {"2-<5_years", "5+_years", "never"}
@@ -140,6 +142,7 @@ def build_research_informed_care_plan(answers, intake, report):
         2: "Discuss reported health concern",
         3: "Discuss follow-up",
         4: "Preventive or optional care discussion",
+        5: "Mobility and balance follow-up",
     }
     # Stable sort deliberately does not use the cluster index, age-at-diagnosis,
     # demographic attributes, or unconstrained similarity distance.
@@ -148,7 +151,10 @@ def build_research_informed_care_plan(answers, intake, report):
     for card in plan:
         tier = priority(card)
         card["discussion_level"] = labels[tier]
-        row = by_code.get(SPECIALIST_MODELS.get(card["specialist"]))
+        model_code = SPECIALIST_MODELS.get(card["specialist"])
+        if model_code is None:
+            continue
+        row = by_code.get(model_code)
         if row and row["cluster_id"] is not None:
             card["model_context"] = {
                 "cluster_id": row["cluster_id"],

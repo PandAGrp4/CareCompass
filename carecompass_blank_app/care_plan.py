@@ -2,8 +2,7 @@
 
 
 def build_care_plan(answers):
-    # The list is a discussion order: coordination, reported functional or
-    # medical concerns, then hearing and dental follow-up. It does not score urgency.
+    # The list is a discussion order, not a clinical urgency score.
     plan = [{
         "specialist": "Primary care provider",
         "why": "Start here to review your health history, medications, and survey answers together.",
@@ -38,22 +37,6 @@ def build_care_plan(answers):
             "source": "https://kdigo.org/guidelines/ckd-evaluation-and-management/",
         })
 
-    mobility_reasons = []
-    if answers["walking_serious"] == "Yes":
-        mobility_reasons.append("serious difficulty walking or climbing stairs")
-    if answers["walk_quartermile"] in {"somewhat", "very", "cannot"}:
-        mobility_reasons.append("difficulty walking a quarter mile")
-    if answers["balance_unsteady"] == "Yes":
-        mobility_reasons.append("feeling unsteady")
-    if mobility_reasons:
-        plan.append({
-            "specialist": "Physical therapist",
-            "why": f"You reported {', '.join(mobility_reasons)}.",
-            "role": "Evaluates movement, walking, and balance and can help you work toward mobility goals.",
-            "next_step": "Discuss the cause of your symptoms and whether a physical therapy assessment would help.",
-            "source": "https://www.choosept.com/guide/physical-therapy-guide-gait-dysfunctions",
-        })
-
     if answers["hearing_status"] in {"A little trouble", "Moderate trouble", "A lot of trouble", "Deaf"}:
         plan.append({
             "specialist": "Audiologist",
@@ -77,6 +60,23 @@ def build_care_plan(answers):
             "role": "Examines your teeth and gums and can discuss preventive care and options for missing teeth.",
             "next_step": "Ask about an oral health exam and a checkup schedule that fits your needs.",
             "source": "https://www.mouthhealthy.org/dental-care/questions-about-going-to-the-dentist",
+        })
+
+    # Include any reported walking difficulty, even when it is mild.
+    mobility_reasons = []
+    if answers["walking_serious"] == "Yes":
+        mobility_reasons.append("serious difficulty walking or climbing stairs")
+    if answers["walk_quartermile"] in {"little", "somewhat", "very", "cannot"}:
+        mobility_reasons.append("difficulty walking a quarter mile")
+    if answers["balance_unsteady"] == "Yes":
+        mobility_reasons.append("feeling unsteady")
+    if mobility_reasons:
+        plan.append({
+            "specialist": "Physical therapist",
+            "why": f"You reported {', '.join(mobility_reasons)}.",
+            "role": "Evaluates movement, walking, and balance and can help you work toward mobility goals.",
+            "next_step": "Discuss the cause of your symptoms and whether a physical therapy assessment would help.",
+            "source": "https://www.choosept.com/guide/physical-therapy-guide-gait-dysfunctions",
         })
 
     return plan

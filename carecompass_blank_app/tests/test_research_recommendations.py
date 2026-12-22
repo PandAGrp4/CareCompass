@@ -20,6 +20,24 @@ class ResearchRecommendationTests(unittest.TestCase):
         report = cluster_report(prepare_inputs(intake, answers))
         return build_research_informed_care_plan(answers, intake, report)
 
+    def test_physical_therapy_is_survey_only_and_last(self):
+        trainer = {"code": "EXER", "specialist": "Physical trainer",
+                   "cluster_id": 1, "model_version": "test"}
+        for report in ([], [trainer]):
+            for condition in ("Type 2 diabetes", "Prediabetes"):
+                intake = {**self.intake, "medical_condition": condition}
+                for field, value in (("walk_quartermile", "little"),
+                                     ("walking_serious", "Yes"), ("balance_unsteady", "Yes")):
+                    with self.subTest(condition=condition, field=field, report=report):
+                        answers = {**self.answers, field: value, "hearing_status": "A lot of trouble"}
+                        plan = build_research_informed_care_plan(answers, intake, report)
+                        self.assertEqual(plan[-1]["specialist"], "Physical therapist")
+                        self.assertNotIn("model_context", plan[-1])
+            for value in ("none", "does_not_do"):
+                answers = {**self.answers, "walk_quartermile": value}
+                plan = build_research_informed_care_plan(answers, self.intake, report)
+                self.assertNotIn("Physical therapist", [card["specialist"] for card in plan])
+
     def test_baseline_diabetes_prevention_and_context(self):
         plan = self.make_plan()
         names = [card["specialist"] for card in plan]

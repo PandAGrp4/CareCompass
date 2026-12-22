@@ -147,8 +147,8 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(
             [card["specialist"] for card in cards],
             ["Primary care provider", "Podiatrist", "Eye care professional",
-             "Nephrologist", "Physical therapist", "Audiologist", "Dentist",
-             "Registered dietitian"],
+             "Nephrologist", "Audiologist", "Dentist", "Registered dietitian",
+             "Physical therapist"],
         )
         self.assertTrue(all(card["why"] and card["role"] and card["next_step"] for card in cards))
         self.assertTrue(all(card["discussion_level"] for card in cards))
