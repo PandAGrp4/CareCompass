@@ -246,7 +246,7 @@ export default function ResultsPage({ surveyResult }) {
                  in 30 days. Anyone who has the code and those details could
                  access your health results.</p>
               <p><strong>Recovery code:</strong> <code>{recoveryCode}</code></p>
-              <button type="button" onClick={() => navigator.clipboard?.writeText(recoveryCode)}>
+              <button className="results-panel-action" type="button" onClick={() => navigator.clipboard?.writeText(recoveryCode)}>
                 Copy recovery code
               </button>
             </section>
@@ -257,7 +257,7 @@ export default function ResultsPage({ surveyResult }) {
               <p>Generate a private code to reopen these saved results on another
                  device using your first-page contact details. Keep it private.</p>
               {codeError && <p className="notice error" role="alert">{codeError}</p>}
-              <button type="button" onClick={createRecoveryCode}>
+              <button className="results-panel-action" type="button" onClick={createRecoveryCode}>
                 Generate a recovery code
               </button>
             </section>
@@ -266,7 +266,7 @@ export default function ResultsPage({ surveyResult }) {
             <h2>Review your intake information</h2>
             <p>Start at page 2, review the rest of your intake and health survey
                with your previously saved answers already filled in, then resubmit.</p>
-            <Link className="results-action" to="/intake/review">
+            <Link className="results-action results-panel-action" to="/intake/review">
               Review intake from page 2
             </Link>
           </section>
@@ -292,7 +292,7 @@ export default function ResultsPage({ surveyResult }) {
                 <span>I agree to use this ZIP code for approximate location matching
                   and save it as my preferred search location.</span>
               </label>
-              <button className="primary-form-button" type="submit"
+              <button className="primary-form-button results-panel-action" type="submit"
                 disabled={zipLoading}>
                 {zipLoading ? "Finding providers…" : "Find my nearest specialists"}
               </button>

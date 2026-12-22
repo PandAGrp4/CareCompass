@@ -994,12 +994,14 @@ export default function IntakePage({ reviewExisting = false }) {
                 placeholder="Example: New York, NY or 10962"
               />
             </label>
-            <label className="full-width">
+            <label className="full-width checkbox-option">
               <input type="checkbox" name="location_geocoding_consent" value="yes" />
-              Use my entered address to look for nearby specialists.
-              CareCompass will send only the address (not my health answers)
-              to a mapping service such as Mapbox, Google, or the U.S. Census.
-              This is optional; my care recommendations work without it.
+              <span>
+                Use my entered address to look for nearby specialists.
+                CareCompass will send only the address (not my health answers)
+                to a mapping service such as Mapbox, Google, or the U.S. Census.
+                This is optional; my care recommendations work without it.
+              </span>
             </label>
           </div>
         </section>

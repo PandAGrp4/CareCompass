@@ -107,6 +107,7 @@ a { color: var(--blue); text-underline-offset: 3px; }
 .results-page h2 { font-size: 1.35rem; margin: 0 0 12px; }
 .results-panel { background: white; border: 0; border-radius: 16px; padding: clamp(18px, 4vw, 28px); margin-bottom: 24px; box-shadow: 0 12px 30px rgba(11, 44, 74, 0.08); }
 .results-panel p { margin: 8px 0 0; color: #4a5e6e; }
+.results-panel-action { margin-top: 16px; }
 .results-page #survey-summary-title { margin-bottom: 12px; }
 .results-panel h3 { margin: 0 0 10px; font-size: 1rem; }
 .care-plan { padding-left: 2rem; margin: 16px 0 28px; }
@@ -371,6 +372,21 @@ a { color: var(--blue); text-underline-offset: 3px; }
 .intake-form .checkbox-option input {
   width: auto;
   margin: 3px 0 0;
+}
+.intake-form .form-grid > label.checkbox-option {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 400;
+}
+.intake-form .form-grid > label.checkbox-option > input[type="checkbox"] {
+  width: auto;
+  flex: 0 0 auto;
+  margin: 3px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 .health-fields {
   display: grid;
