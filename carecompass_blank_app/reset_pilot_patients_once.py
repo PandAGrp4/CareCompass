@@ -9,6 +9,8 @@ import database
 
 PATIENT_TABLES = (
     "patient_results_access",
+    "patient_doctors",
+    "recommendation_runs",
     "patient_health_survey",
     "patient_intake_information",
     "user_database_information",
@@ -26,7 +28,7 @@ def reset():
             """, (list(PATIENT_TABLES),))
             present = {row[0] for row in cur.fetchall()}
             if present != set(PATIENT_TABLES):
-                raise RuntimeError("Patient reset aborted: expected exactly four existing tables")
+                raise RuntimeError("Patient reset aborted: expected exactly six existing tables")
 
             cur.execute("""
                 SELECT conrelid::regclass::text, conname
@@ -36,13 +38,17 @@ def reset():
                     'public.user_database_information'::regclass,
                     'public.patient_intake_information'::regclass,
                     'public.patient_health_survey'::regclass,
-                    'public.patient_results_access'::regclass
+                    'public.patient_results_access'::regclass,
+                    'public.patient_doctors'::regclass,
+                    'public.recommendation_runs'::regclass
                   ])
                   AND conrelid <> ALL(ARRAY[
                     'public.user_database_information'::regclass,
                     'public.patient_intake_information'::regclass,
                     'public.patient_health_survey'::regclass,
-                    'public.patient_results_access'::regclass
+                    'public.patient_results_access'::regclass,
+                    'public.patient_doctors'::regclass,
+                    'public.recommendation_runs'::regclass
                   ])
             """)
             external = cur.fetchall()
