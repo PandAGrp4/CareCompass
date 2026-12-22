@@ -187,10 +187,11 @@ function BirthDate({ bounds, onBirthChange, initialDate = "" }) {
   );
 }
 
-export default function IntakePage() {
+export default function IntakePage({ reviewExisting = false }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [draft] = useState(() => (location.state?.resumeIntake ? readIntakeDraft() : null));
+  const [draft, setDraft] = useState(() => (!reviewExisting && location.state?.resumeIntake ? readIntakeDraft() : null));
+  const [reviewLoaded, setReviewLoaded] = useState(!reviewExisting);
   const formRef = useRef(null);
   const measurementsRef = useRef(draft?.measurements || null);
   const [error, setError] = useState("");
@@ -201,7 +202,7 @@ export default function IntakePage() {
   const [conditions, setConditions] = useState([]);
   const [conditionStatus, setConditionStatus] = useState("loading");
   const [conditionRequest, setConditionRequest] = useState(0);
-  const [step, setStep] = useState(Number.isInteger(draft?.step) ? draft.step : 0);
+  const [step, setStep] = useState(reviewExisting ? 1 : (Number.isInteger(draft?.step) ? draft.step : 0));
   const [streetAddress, setStreetAddress] = useState(draft?.streetAddress || "");
   const streetParts = splitStreetAddress(streetAddress);
   const rememberMeasurements = useCallback((snapshot) => {
@@ -255,9 +256,48 @@ export default function IntakePage() {
   useEffect(() => {
     if (!draft || conditionStatus !== "ready" || !birthBounds || !formRef.current) return;
     applyFormFields(formRef.current, draft.fields);
-  }, [draft, conditionStatus, birthBounds, birthDate]);
+  }, [draft, conditionStatus, birthBounds]);
+
+  useEffect(() => {
+    if (!reviewExisting) return;
+    const controller = new AbortController();
+    fetch("/api/my/intake", {
+      credentials: "same-origin", cache: "no-store", signal: controller.signal,
+    }).then(async response => {
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw Error(data.message || "Could not restore your intake.");
+      const restored = {
+        patientId: sessionStorage.getItem("carecompass_patient_id") || "saved",
+        step: 1,
+        fields: {
+          ...data, age_at_diagnosis: String(data.age_at_diagnosis),
+          location_geocoding_consent: data.location_geocoding_consent ? ["yes"] : [],
+        },
+        streetAddress: [data.street_number, data.street_name].filter(Boolean).join(" "),
+        birthDate: data.date_of_birth,
+        pregnancy: data.currently_pregnant,
+        measurements: {
+          units: "metric", height: { cm: String(data.height) },
+          weight: { value: String(data.weight), units: "imperial" },
+        },
+      };
+      setDraft(restored);
+      setBirthDate(restored.birthDate);
+      setPregnancy(restored.pregnancy);
+      setStreetAddress(restored.streetAddress);
+      setStep(1);
+      setReviewLoaded(true);
+    }).catch(error => {
+      if (error.name !== "AbortError") {
+        setError(error.message);
+        setReviewLoaded(false);
+      }
+    });
+    return () => controller.abort();
+  }, [reviewExisting]);
 
   function saveDraft(nextStep = step) {
+    if (reviewExisting) return;
     const form = formRef.current;
     if (!form) return;
 
@@ -272,8 +312,8 @@ export default function IntakePage() {
   }
 
   function goBack() {
-    if (step === 0) {
-      navigate("/");
+    if (step === 0 || (reviewExisting && step === 1)) {
+      navigate(reviewExisting ? "/results" : "/");
       return;
     }
 
@@ -339,8 +379,8 @@ export default function IntakePage() {
     setSaving(true);
 
     try {
-      const response = await fetch("/api/patients", {
-        method: "POST",
+      const response = await fetch(reviewExisting ? "/api/my/intake" : "/api/patients", {
+        method: reviewExisting ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
@@ -352,7 +392,7 @@ export default function IntakePage() {
 
       sessionStorage.setItem("carecompass_patient_id", String(result.patient_id));
       saveDraft(6);
-      navigate("/survey", { state: { patientId: result.patient_id } });
+      navigate(reviewExisting ? "/survey?review=1" : "/survey", { state: { patientId: result.patient_id } });
     } catch (requestError) {
       setError(requestError.message || "The intake could not be saved. Please try again.");
       setSaving(false);
@@ -381,13 +421,11 @@ export default function IntakePage() {
           PATIENT INTAKE
         </p>
 
-        <h1>Tell us about yourself</h1>
+        <h1>{reviewExisting ? "Review your saved intake" : "Tell us about yourself"}</h1>
 
-        <p className="intro-copy">
-          Please provide the information below so
-          CareCompass can prepare your health survey
-          and future care recommendations.
-        </p>
+        <p className="intro-copy">{reviewExisting
+          ? "Start at page 2 and review the saved details through page 7. Next, review and resubmit your saved health survey."
+          : "Please provide the information below so CareCompass can prepare your health survey and future care recommendations."}</p>
 
         <p className="required-note">
           Fields marked with * are required.
@@ -406,7 +444,8 @@ export default function IntakePage() {
         <span style={{ width: `${((step + 1) / 7) * 100}%` }} />
       </div>
 
-      <form
+      {reviewExisting && !reviewLoaded && <p className="notice" role="status">{error || "Loading saved intake…"}</p>}
+      {(!reviewExisting || reviewLoaded) && <form
         ref={formRef}
         className="intake-form"
         noValidate
@@ -651,6 +690,7 @@ export default function IntakePage() {
             </select>
           </div>
           <Measurements
+            key={reviewExisting ? `saved-${draft?.patientId || "loading"}` : "new"}
             pregnant={pregnancy === "Yes"}
             initial={draft?.measurements}
             onSnapshot={rememberMeasurements}
@@ -991,7 +1031,7 @@ export default function IntakePage() {
             {step < 6 ? "Next" : saving ? "Saving…" : "Continue to Health Survey"}
           </button>
         </div>
-      </form>
+      </form>}
 
     </main>
   );
