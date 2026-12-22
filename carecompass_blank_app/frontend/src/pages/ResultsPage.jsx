@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import BrandStamp from "./BrandStamp.jsx";
 import NearbyDoctors from "./NearbyDoctors.jsx";
+import { cdcSpecialistUrl } from "../data/cdcSpecialistLinks.js";
 
 const sections = [
   ["General health", {
@@ -319,8 +320,16 @@ export default function ResultsPage({ surveyResult }) {
                       <p><strong>What they do</strong> {item.role}</p>
                       <p><strong>Next step</strong> {item.next_step}</p>
                       {item.source && (
-                        <p><a href={item.source}>Learn about {item.specialist.toLowerCase()} care</a></p>
+                        <p><a href={item.source} target="_blank" rel="noopener noreferrer">
+                          Learn about {item.specialist.toLowerCase()} care
+                        </a></p>
                       )}
+                      <p>
+                        <a href={cdcSpecialistUrl(item.specialist)}
+                           target="_blank" rel="noopener noreferrer">
+                          CDC: Learn about {item.specialist.toLowerCase()} and diabetes care
+                        </a>
+                      </p>
                       <NearbyDoctors specialist={item.specialist}
                         doctors={nearby.specialties?.[item.specialist]}
                         status={nearby.status} source={nearby.source} />
