@@ -27,6 +27,7 @@ export default function App() {
           path="/intake"
           element={<IntakePage />}
         />
+        <Route path="/intake/review" element={<IntakePage reviewExisting />} />
 
         <Route
           path="/survey"
