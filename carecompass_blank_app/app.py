@@ -272,6 +272,23 @@ def api_my_results():
         return jsonify(message="Results unavailable."), 503
 
 
+@app.post("/api/my/recovery-code")
+def api_my_recovery_code():
+    """Let signed-in existing pilot patients generate/rotate a recovery code."""
+    patient_id = _authorized_patient()
+    if patient_id is None:
+        return jsonify(message="Patient session required."), 401
+    try:
+        if database.get_saved_survey(patient_id) is None:
+            return jsonify(message="No completed survey available."), 404
+        code = issue_code(patient_id)
+        return jsonify(recovery_code=code, expires_in_days=30), 200, {
+            "Cache-Control": "no-store",
+        }
+    except (database.DatabaseNotConfigured, psycopg.Error):
+        return jsonify(message="Could not generate a recovery code."), 503
+
+
 @app.post("/api/results/recover")
 def api_results_recover():
     try:
