@@ -334,6 +334,7 @@ export default function IntakePage() {
 
     const payload = Object.fromEntries(formData.entries());
     payload.race_ethnicity = selectedRaceEthnicity;
+    payload.location_geocoding_consent = formData.has("location_geocoding_consent");
     setError("");
     setSaving(true);
 
@@ -952,6 +953,13 @@ export default function IntakePage() {
                 name="preferred_search_location"
                 placeholder="Example: New York, NY or 10962"
               />
+            </label>
+            <label className="full-width">
+              <input type="checkbox" name="location_geocoding_consent" value="yes" />
+              Use my entered address to look for nearby specialists.
+              CareCompass will send only the address (not my health answers)
+              to a mapping service such as Mapbox, Google, or the U.S. Census.
+              This is optional; my care recommendations work without it.
             </label>
           </div>
         </section>
