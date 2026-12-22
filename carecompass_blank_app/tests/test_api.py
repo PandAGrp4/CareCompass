@@ -15,10 +15,10 @@ class ApiTests(unittest.TestCase):
         geocode = patch("app.geocode_intake", return_value={
             "home": None, "preferred": None, "preferred_entered": False,
         })
-        geocode.start()
+        self.mock_geocode = geocode.start()
         self.addCleanup(geocode.stop)
         save_location = patch("app.database.save_patient_geocodes")
-        save_location.start()
+        self.mock_save_location = save_location.start()
         self.addCleanup(save_location.stop)
         context = patch("app.database.get_input_context", return_value=validate_intake({
             **valid_intake(), "medical_condition": "Type 2 diabetes",
@@ -40,6 +40,25 @@ class ApiTests(unittest.TestCase):
         with self.client.session_transaction() as session:
             self.assertEqual(session["patient_id"], 42)
         create_patient.assert_called_once()
+
+    @patch("app.database.list_medical_conditions", return_value=["Diabetes"])
+    @patch("app.database.create_patient", return_value=12)
+    def test_address_is_not_sent_to_geocoder_without_consent(self, _create, _conditions):
+        response = self.client.post("/api/patients", json=valid_intake())
+        self.assertEqual(response.status_code, 201)
+        self.mock_geocode.assert_not_called()
+        self.assertEqual(response.get_json()["geocoding"]["home"], None)
+        self.mock_save_location.assert_called_once()
+        self.assertFalse(self.mock_save_location.call_args.args[1]["consented"])
+
+    @patch("app.database.list_medical_conditions", return_value=["Diabetes"])
+    @patch("app.database.create_patient", return_value=13)
+    def test_explicit_consent_enables_geocoding(self, _create, _conditions):
+        payload = {**valid_intake(), "location_geocoding_consent": True}
+        response = self.client.post("/api/patients", json=payload)
+        self.assertEqual(response.status_code, 201)
+        self.mock_geocode.assert_called_once()
+        self.assertTrue(self.mock_save_location.call_args.args[1]["consented"])
 
     @patch("app.database.get_patient_geocode_status", return_value={
         "latitude": 40.7, "longitude": -73.9, "geocode_home_status": "stored",
