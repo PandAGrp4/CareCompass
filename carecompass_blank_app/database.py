@@ -326,6 +326,36 @@ def get_patient_geocode_status(patient_id: int) -> dict:
             return dict(row)
 
 
+
+def set_preferred_search_zip(patient_id: int, zip_code: str, result) -> None:
+    """Store a consented ZIP search point without changing the home address.
+
+    Caller has already validated ZIP and obtained a persistable Census result.
+    Do not write temporary or restricted third-party geocoding coordinates.
+    """
+    if not result.persistable:
+        raise ValueError("Provider result is not eligible for storage")
+    with get_connection() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                UPDATE user_database_information
+                   SET preferred_search_location=%s,
+                       preferred_search_latitude=%s,
+                       preferred_search_longitude=%s,
+                       preferred_geocode_status='stored',
+                       preferred_geocode_provider=%s,
+                       preferred_geocode_accuracy=%s,
+                       preferred_geocode_updated_at=now(),
+                       location_geocoding_consent=true,
+                       updated_at=now()
+                 WHERE patient_id=%s
+            """, (zip_code, result.latitude, result.longitude,
+                  result.provider, result.accuracy, patient_id))
+            if cursor.rowcount != 1:
+                raise PatientNotFound(patient_id)
+
+
+
 def get_saved_survey(patient_id: int) -> dict | None:
     """Return the saved original survey fields for authorized reconstruction."""
     with get_connection() as conn:
