@@ -45,6 +45,7 @@ def patient_origin(patient_id):
             lat, lon = result.latitude, result.longitude
         source = "preferred"
     else:
+        source = "home"
         lat, lon = saved.get("latitude"), saved.get("longitude")
         if lat is None or lon is None:
             intake = database.get_saved_intake(patient_id)
