@@ -77,6 +77,10 @@ export default function ResultsPage({ surveyResult }) {
   const heading = useRef(null);
   const [locationStatus, setLocationStatus] = useState(null);
   const [nearby, setNearby] = useState({ status: "loading", specialties: {} });
+  const [zipSearch, setZipSearch] = useState("");
+  const [zipConsent, setZipConsent] = useState(false);
+  const [zipLoading, setZipLoading] = useState(false);
+  const [zipMessage, setZipMessage] = useState("");
 
 
   useEffect(() => {
@@ -135,6 +139,31 @@ export default function ResultsPage({ surveyResult }) {
       });
     return () => controller.abort();
   }, [patientId, surveySaved]);
+
+  async function searchDoctorsByZip(event) {
+    event.preventDefault();
+    setZipMessage("");
+    setZipLoading(true);
+    try {
+      const response = await fetch("/api/my/doctor-search-location", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ zip_code: zipSearch, consent: zipConsent }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw Error(data.message || "Couldn't find this ZIP code.");
+      if (data.nearby) setNearby(data.nearby);
+      setZipMessage(
+        "Showing the nearest listed providers using the approximate center of ZIP " +
+        data.location.zip_code + ". Distances are straight-line estimates."
+      );
+    } catch (error) {
+      setZipMessage(error.message);
+    } finally {
+      setZipLoading(false);
+    }
+  }
 
   async function createRecoveryCode() {
     setCodeError("");
@@ -240,6 +269,35 @@ export default function ResultsPage({ surveyResult }) {
             <Link className="results-action" to="/intake/review">
               Review intake from page 2
             </Link>
+          </section>
+          <section className="results-panel" aria-labelledby="doctor-search-heading">
+            <h2 id="doctor-search-heading">Find specialists near a ZIP code</h2>
+            <p>
+              Enter a five-digit U.S. ZIP code to see the five nearest listed
+              doctors for each recommended specialty. This pilot uses approximate
+              Census ZIP-area coordinates and does not require a paid map account.
+              Changing this location does not alter your home address.
+            </p>
+            <form onSubmit={searchDoctorsByZip}>
+              <label>
+                ZIP code
+                <input type="text" inputMode="numeric" pattern="[0-9]{5}"
+                  maxLength={5} required placeholder="Example: 10001"
+                  value={zipSearch} onChange={e => setZipSearch(e.target.value)}
+                  autoComplete="postal-code" />
+              </label>
+              <label className="full-width checkbox-option" style={{ marginTop: "12px" }}>
+                <input type="checkbox" required checked={zipConsent}
+                  onChange={e => setZipConsent(e.target.checked)} />
+                <span>I agree to use this ZIP code for approximate location matching
+                  and save it as my preferred search location.</span>
+              </label>
+              <button className="primary-form-button" type="submit"
+                disabled={zipLoading}>
+                {zipLoading ? "Finding providers…" : "Find my nearest specialists"}
+              </button>
+              {zipMessage && <p role="status" className="report-note">{zipMessage}</p>}
+            </form>
           </section>
           <section aria-labelledby="recommendations-title">
             <h2 id="recommendations-title">Recommended care team</h2>
