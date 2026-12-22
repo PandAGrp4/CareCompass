@@ -65,12 +65,15 @@ function AnswerSection({ title, rows }) {
 
 export default function ResultsPage({ surveyResult }) {
   const [restored, setRestored] = useState(null);
+  const [generatedCode, setGeneratedCode] = useState(null);
+  const [codeError, setCodeError] = useState("");
   const [restoreStatus, setRestoreStatus] = useState("loading");
   const result = surveyResult || restored;
   const patientId = result?.patientId || sessionStorage.getItem("carecompass_patient_id");
   const answers = result?.answers || null;
   const recommendations = result?.recommendations || null;
   const surveySaved = Boolean(answers && recommendations);
+  const recoveryCode = generatedCode || surveyResult?.recoveryCode || null;
   const heading = useRef(null);
   const [locationStatus, setLocationStatus] = useState(null);
 
@@ -114,6 +117,20 @@ export default function ResultsPage({ surveyResult }) {
       .catch(() => {});
     return () => controller.abort();
   }, [patientId, surveySaved]);
+
+  async function createRecoveryCode() {
+    setCodeError("");
+    try {
+      const response = await fetch("/api/my/recovery-code", {
+        method: "POST", credentials: "same-origin",
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw Error(data.message || "Could not generate a recovery code.");
+      setGeneratedCode(data.recovery_code);
+    } catch (error) {
+      setCodeError(error.message);
+    }
+  }
 
   return (
     <main className="results-page">
@@ -173,7 +190,7 @@ export default function ResultsPage({ surveyResult }) {
               )}
             </section>
           )}
-          {surveyResult?.recoveryCode && (
+          {recoveryCode && (
             <section className="results-panel" aria-label="Private results recovery code">
               <h2>Save your results recovery code</h2>
               <p>Keep this code somewhere private. It is shown only after submission.
@@ -181,9 +198,20 @@ export default function ResultsPage({ surveyResult }) {
                  the contact information from your first intake page. It expires
                  in 30 days. Anyone who has the code and those details could
                  access your health results.</p>
-              <p><strong>Recovery code:</strong> <code>{surveyResult.recoveryCode}</code></p>
-              <button type="button" onClick={() => navigator.clipboard?.writeText(surveyResult.recoveryCode)}>
+              <p><strong>Recovery code:</strong> <code>{recoveryCode}</code></p>
+              <button type="button" onClick={() => navigator.clipboard?.writeText(recoveryCode)}>
                 Copy recovery code
+              </button>
+            </section>
+          )}
+          {!recoveryCode && (
+            <section className="results-panel">
+              <h2>Keep a recovery code</h2>
+              <p>Generate a private code to reopen these saved results on another
+                 device using your first-page contact details. Keep it private.</p>
+              {codeError && <p className="notice error" role="alert">{codeError}</p>}
+              <button type="button" onClick={createRecoveryCode}>
+                Generate a recovery code
               </button>
             </section>
           )}
