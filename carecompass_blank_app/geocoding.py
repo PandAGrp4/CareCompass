@@ -158,7 +158,8 @@ def geocode(address, zipcode="", allow_area=False):
             continue
         try:
             result = lookup(address, zipcode, allow_area=allow_area)
-        except (HTTPError, URLError, TimeoutError, OSError, ValueError, RuntimeError, KeyError):
+        except Exception:
+            # A malformed vendor response must not disable the remaining fallbacks.
             # Do not log the address, query URL, token, or raw response body.
             LOG.warning("Geocoding provider %s unavailable", name)
             failures = _FAILURES.get(name, 0) + 1
