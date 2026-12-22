@@ -326,5 +326,53 @@ def get_patient_geocode_status(patient_id: int) -> dict:
             return dict(row)
 
 
+def get_saved_survey(patient_id: int) -> dict | None:
+    """Return the saved original survey fields for authorized reconstruction."""
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute("""
+                SELECT * FROM patient_health_survey WHERE patient_id=%s
+                ORDER BY patient_id DESC LIMIT 1
+            """, (patient_id,))
+            row = cursor.fetchone()
+            return {name: row[name] for name in SURVEY_COLUMNS} if row else None
+
+
+def get_demographics(patient_id: int) -> dict:
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute("""
+                SELECT date_of_birth, sex_at_birth, race_ethnicity,
+                       age_at_intake, age_at_diagnosis
+                  FROM patient_intake_information WHERE patient_id=%s
+            """, (patient_id,))
+            row = cursor.fetchone()
+            if row is None:
+                raise PatientNotFound(patient_id)
+            return dict(row)
+
+
+def update_demographics(patient_id: int, values: dict) -> None:
+    """Atomically update only intake step 2. Never insert a duplicate patient."""
+    with get_connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute("""
+                SELECT age_at_diagnosis FROM patient_intake_information
+                 WHERE patient_id=%s FOR UPDATE
+            """, (patient_id,))
+            row = cursor.fetchone()
+            if row is None:
+                raise PatientNotFound(patient_id)
+            if row[0] is not None and values["age_at_intake"] < row[0]:
+                raise ValueError("Birth date would make age at diagnosis greater than current age.")
+            cursor.execute("""
+                UPDATE patient_intake_information
+                   SET date_of_birth=%s, sex_at_birth=%s, race_ethnicity=%s,
+                       age_at_intake=%s, updated_at=now()
+                 WHERE patient_id=%s
+            """, (values["date_of_birth"], values["sex_at_birth"],
+                  values["race_ethnicity"], values["age_at_intake"], patient_id))
+
+
 class PatientNotFound(LookupError):
     """The requested patient intake does not exist."""
