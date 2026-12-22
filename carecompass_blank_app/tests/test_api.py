@@ -258,6 +258,48 @@ class ApiTests(unittest.TestCase):
                                          json={**valid, "sex_at_birth": "?"}).status_code, 400)
         update.assert_not_called()
 
+    @patch("app.database.get_saved_intake")
+    @patch("app.database.update_saved_intake")
+    @patch("app.database.list_medical_conditions", return_value=["Diabetes"])
+    def test_review_updates_same_patient_not_new_record(self, _catalog, update, saved):
+        original = valid_intake()
+        saved.return_value = {**original, "first_name": "Original",
+                              "last_name": "Person", "email_address": "original@example.com",
+                              "phone_number": "5551234567"}
+        self.set_patient_session(42)
+        payload = valid_intake()
+        payload["first_name"] = "Malicious edit"
+        payload["last_name"] = "Wrong"
+        response = self.client.put("/api/my/intake", json=payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["patient_id"], "42")
+        update.assert_called_once()
+        self.assertEqual(update.call_args.args[0], 42)
+        self.assertEqual(update.call_args.args[1]["first_name"], "Original")
+        self.assertEqual(update.call_args.args[1]["last_name"], "Person")
+
+    @patch("app.database.update_saved_intake")
+    def test_review_intake_is_protected_without_session(self, update):
+        self.assertEqual(self.client.get("/api/my/intake").status_code, 401)
+        self.assertEqual(self.client.get("/api/my/survey").status_code, 401)
+        self.assertEqual(self.client.get("/api/my/nearby-doctors").status_code, 401)
+        self.assertEqual(self.client.put("/api/my/intake", json=valid_intake()).status_code, 401)
+        update.assert_not_called()
+
+    @patch("app.nearest_by_specialty", return_value={
+        "status": "ok", "source": "preferred",
+        "specialties": {"Endocrinologist": []},
+    })
+    @patch("app._saved_results", return_value={
+        "recommendations": [{"specialist": "Endocrinologist"}],
+    })
+    def test_doctors_endpoint_uses_authenticated_recommendations(self, saved, nearest):
+        self.set_patient_session(42)
+        response = self.client.get("/api/my/nearby-doctors")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["status"], "ok")
+        nearest.assert_called_once_with(42, [{"specialist": "Endocrinologist"}])
+
     def test_invalid_json_returns_field_errors(self):
         response = self.client.post("/api/patients", json={})
         self.assertEqual(response.status_code, 400)
