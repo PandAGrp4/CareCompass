@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import BrandStamp from "./BrandStamp.jsx";
 import ManhattanProviders from "./ManhattanProviders.jsx";
@@ -70,11 +70,25 @@ export default function ResultsPage({ surveyResult }) {
   const answers = surveyResult?.patientId === patientId ? surveyResult.answers : null;
   const recommendations = answers ? surveyResult.recommendations : null;
   const heading = useRef(null);
+  const [locationStatus, setLocationStatus] = useState(null);
+
 
   useEffect(() => {
     heading.current?.focus();
     window.scrollTo(0, 0);
   }, []);
+
+  useEffect(() => {
+    if (!surveySaved || !patientId) return;
+    const controller = new AbortController();
+    fetch(`/api/patients/${patientId}/location`, {
+      signal: controller.signal, credentials: "same-origin", cache: "no-store",
+    })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => { if (data) setLocationStatus(data); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [patientId, surveySaved]);
 
   return (
     <main className="results-page">
@@ -104,6 +118,29 @@ export default function ResultsPage({ surveyResult }) {
 
       {surveySaved ? (
         <>
+          {locationStatus && (
+            <section className="results-panel" aria-labelledby="location-status-heading">
+              <h2 id="location-status-heading">Address lookup for nearby care</h2>
+              {!locationStatus.location_geocoding_consent ? (
+                <p>Address lookup was not enabled. Care recommendations do not require it.</p>
+              ) : (
+                <>
+                  <p>Home address: {locationStatus.geocode_home_status === "stored"
+                    ? `Located using ${locationStatus.geocode_home_provider} (approximate coordinates saved).`
+                    : locationStatus.geocode_home_status === "temporary"
+                      ? "Located temporarily. Coordinates were not stored due to provider restrictions."
+                      : "The address could not be located. Your care recommendations are unaffected."}</p>
+                  {locationStatus.preferred_search_location && (
+                    <p>Preferred search location: {locationStatus.preferred_geocode_status === "stored"
+                      ? `Located using ${locationStatus.preferred_geocode_provider}.`
+                      : locationStatus.preferred_geocode_status === "temporary"
+                        ? "Located temporarily; coordinates were not saved."
+                        : "Not located. Try a complete street address instead."}</p>
+                  )}
+                </>
+              )}
+            </section>
+          )}
           <section aria-labelledby="recommendations-title">
             <h2 id="recommendations-title">Recommended care team</h2>
             {recommendations?.length ? (
