@@ -103,7 +103,7 @@ class ApiTests(unittest.TestCase):
         self.assertIn("medical_condition", response.get_json()["errors"])
         create_patient.assert_not_called()
 
-    @patch("app.database.save_patient_survey")
+    @patch("app.database.upsert_patient_survey")
     def test_survey_is_saved_for_route_patient(self, save_survey):
         self.set_patient_session(42)
         payload = valid_survey()
@@ -129,7 +129,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(args[0], 42)
         self.assertEqual(args[1]["fruit_frequency"], 0)
 
-    @patch("app.database.save_patient_survey")
+    @patch("app.database.upsert_patient_survey")
     def test_care_plan_orders_matching_specialists_and_explains_each(self, save_survey):
         self.set_patient_session(42)
         payload = valid_survey()
@@ -154,7 +154,7 @@ class ApiTests(unittest.TestCase):
         self.assertNotIn("probability", response.get_json()["recommendations"][0])
         save_survey.assert_called_once()
 
-    @patch("app.database.save_patient_survey")
+    @patch("app.database.upsert_patient_survey")
     def test_unknown_answers_are_rejected_before_save(self, save_survey):
         self.set_patient_session(42)
         payload = valid_survey()
@@ -177,7 +177,7 @@ class ApiTests(unittest.TestCase):
                 self.assertIn(field, response.get_json()["errors"])
         create_patient.assert_not_called()
 
-    @patch("app.database.save_patient_survey")
+    @patch("app.database.upsert_patient_survey")
     def test_survey_rejects_other_patient_id(self, save_survey):
         self.set_patient_session(41)
         response = self.client.post("/api/patients/42/survey", json=valid_survey())
