@@ -86,6 +86,19 @@ class GeocodingTests(unittest.TestCase):
         }]}}
         self.assertIsNone(geocoding._census("123 Main St NY", "10001"))
 
+    @patch("geocoding._get_json")
+    def test_census_zip_area_center_is_approximate(self, request):
+        request.return_value = {"features": [{
+            "attributes": {"ZCTA5": "10962", "CENTLAT": "+41.033000", "CENTLON": "-73.975000"},
+        }]}
+        result = geocoding._census("10962", "", allow_area=True)
+        self.assertEqual(result.provider, "census")
+        self.assertEqual(result.accuracy, "zcta_center_approximate")
+        self.assertEqual(result.latitude, 41.033)
+        self.assertTrue(result.persistable)
+        self.assertIn("PUMA_TAD_TAZ_UGA_ZCTA", request.call_args.args[0])
+        self.assertFalse(request.call_args.args[1]["returnGeometry"] == "true")
+
     def test_address_uses_no_patient_identity_or_medical_details(self):
         address = home_address({
             "street_number": "123", "street_name": "Main Street", "city": "New York",
