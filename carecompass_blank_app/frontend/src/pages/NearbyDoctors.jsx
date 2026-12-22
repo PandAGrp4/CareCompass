@@ -29,7 +29,11 @@ export default function NearbyDoctors({ specialist, doctors, status, source }) {
     <section className="manhattan-providers">
       <h4>Up to five closest listed providers <span>(pilot directory)</span></h4>
       <p className="report-note">
-        Approximate straight-line miles from your {source === "preferred" ? "preferred search area" : "home address"};
+        Approximate straight-line miles from {source === "temporary_zip"
+          ? "the ZIP code entered for this search"
+          : source === "preferred" ? "your preferred search area"
+          : source === "home_zip_approximate" ? "your approximate home ZIP area"
+          : "your home address"};
         not driving or transit distance. Directory coverage is limited to Manhattan.
         Verify credentials, insurance, and appointment availability directly.
       </p>
