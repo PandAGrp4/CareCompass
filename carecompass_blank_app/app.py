@@ -8,6 +8,7 @@ from flask import Flask, jsonify, request, send_from_directory, session
 import psycopg
 
 import database
+from geocoding import geocode_intake
 from research_recommendations import build_research_informed_care_plan
 from model_inputs import prepare_inputs
 from specialist_clusters import cluster_report
@@ -139,8 +140,25 @@ def api_create_patient():
             return jsonify(message="Patient intake is not configured."), 503
         patient_id = database.create_patient(data)
         session["patient_id"] = patient_id
+        # The intake record is saved first. Third-party location outages never
+        # prevent registration, survey completion, or care recommendations.
+        location = {"home": None, "preferred": None, "preferred_entered": bool(
+            data.get("preferred_search_location")
+        )}
+        try:
+            location = geocode_intake(data)
+            database.save_patient_geocodes(patient_id, location)
+        except (psycopg.Error, OSError, ValueError) as error:
+            # Do not log the patient address, response, or geocoding API keys.
+            app.logger.warning("Unable to save location for patient: %s", type(error).__name__)
         return jsonify(
-            patient_id=str(patient_id), bmi=float(data["bmi"]) if data["bmi"] is not None else None
+            patient_id=str(patient_id),
+            bmi=float(data["bmi"]) if data["bmi"] is not None else None,
+            geocoding={
+                "home": location["home"].as_public_dict() if location["home"] else None,
+                "preferred": location["preferred"].as_public_dict() if location["preferred"] else None,
+                "preferred_entered": location["preferred_entered"],
+            },
         ), 201, {"Cache-Control": "no-store"}
     except ValidationError as error:
         return jsonify(message="Please correct the intake information.", errors=error.errors), 400
@@ -152,6 +170,20 @@ def api_create_patient():
             type(error).__name__, error.sqlstate or "unavailable",
         )
         return jsonify(message="The intake could not be saved. Please try again."), 503
+
+
+@app.get("/api/patients/<int:patient_id>/location")
+def api_patient_location(patient_id):
+    """Location information is accessible only within the signed intake session."""
+    if session.get("patient_id") != patient_id:
+        return jsonify(message="Patient session required."), 403
+    try:
+        return jsonify(database.get_patient_geocode_status(patient_id)), 200, {"Cache-Control": "no-store"}
+    except database.PatientNotFound:
+        return jsonify(message="Patient not found."), 404
+    except (database.DatabaseNotConfigured, psycopg.Error):
+        app.logger.warning("Patient location could not be loaded")
+        return jsonify(message="Location information unavailable."), 503
 
 
 @app.post("/api/patients/<int:patient_id>/survey")
