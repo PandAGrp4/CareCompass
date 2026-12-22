@@ -82,6 +82,9 @@ def validate_intake(payload):
 
     cleaned = {key: _clean_text(payload.get(key)) for key in INTAKE_REQUIRED}
     cleaned.update({key: _clean_text(payload.get(key)) for key in INTAKE_OPTIONAL})
+    consent = payload.get("location_geocoding_consent", False)
+    cleaned["location_geocoding_consent"] = consent is True or consent == "yes"
+
     errors = {}
     field_limits = {
         "first_name": 150, "last_name": 150, "middle_name": 150,
