@@ -150,9 +150,11 @@ def api_create_patient():
             if consented:
                 location = {**geocode_intake(data), "consented": True}
             database.save_patient_geocodes(patient_id, location)
-        except (psycopg.Error, OSError, ValueError) as error:
+        except Exception as error:
+            # Location is an optional enrichment after intake is committed;
+            # a vendor error must never turn an already-saved intake into HTTP 500.
             # Do not log the patient address, response, or geocoding API keys.
-            app.logger.warning("Unable to save location for patient: %s", type(error).__name__)
+            app.logger.warning("Unable to save location: %s", type(error).__name__)
         return jsonify(
             patient_id=str(patient_id),
             bmi=float(data["bmi"]) if data["bmi"] is not None else None,
