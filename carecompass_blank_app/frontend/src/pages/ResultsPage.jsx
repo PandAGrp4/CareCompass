@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import BrandStamp from "./BrandStamp.jsx";
-import ManhattanProviders from "./ManhattanProviders.jsx";
+import NearbyDoctors from "./NearbyDoctors.jsx";
 
 const sections = [
   ["General health", {
@@ -76,6 +76,7 @@ export default function ResultsPage({ surveyResult }) {
   const recoveryCode = generatedCode || surveyResult?.recoveryCode || null;
   const heading = useRef(null);
   const [locationStatus, setLocationStatus] = useState(null);
+  const [nearby, setNearby] = useState({ status: "loading", specialties: {} });
 
 
   useEffect(() => {
@@ -115,6 +116,23 @@ export default function ResultsPage({ surveyResult }) {
       .then((response) => response.ok ? response.json() : null)
       .then((data) => { if (data) setLocationStatus(data); })
       .catch(() => {});
+    return () => controller.abort();
+  }, [patientId, surveySaved]);
+
+  useEffect(() => {
+    if (!surveySaved || !patientId) return;
+    const controller = new AbortController();
+    setNearby({ status: "loading", specialties: {} });
+    fetch("/api/my/nearby-doctors", {
+      credentials: "same-origin", cache: "no-store", signal: controller.signal,
+    }).then(async response => {
+      if (!response.ok) throw new Error("Nearby doctors unavailable");
+      return response.json();
+    }).then((data) => setNearby(data))
+      .catch(error => {
+        if (error.name !== "AbortError")
+          setNearby({ status: "error", specialties: {} });
+      });
     return () => controller.abort();
   }, [patientId, surveySaved]);
 
@@ -217,10 +235,10 @@ export default function ResultsPage({ surveyResult }) {
           )}
           <section className="results-panel">
             <h2>Review your intake information</h2>
-            <p>Change the demographic information from page 2 of your intake
-               and recalculate the care team using your saved health survey.</p>
-            <Link className="results-action" to="/intake/demographics">
-              Edit page 2: Demographic Information
+            <p>Start at page 2, review the rest of your intake and health survey
+               with your previously saved answers already filled in, then resubmit.</p>
+            <Link className="results-action" to="/intake/review">
+              Review intake from page 2
             </Link>
           </section>
           <section aria-labelledby="recommendations-title">
@@ -245,7 +263,9 @@ export default function ResultsPage({ surveyResult }) {
                       {item.source && (
                         <p><a href={item.source}>Learn about {item.specialist.toLowerCase()} care</a></p>
                       )}
-                      <ManhattanProviders specialist={item.specialist} />
+                      <NearbyDoctors specialist={item.specialist}
+                        doctors={nearby.specialties?.[item.specialist]}
+                        status={nearby.status} source={nearby.source} />
                     </li>
                   ))}
                 </ol>
