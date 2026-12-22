@@ -185,6 +185,53 @@ class ApiTests(unittest.TestCase):
         self.context.assert_not_called()
         save_survey.assert_not_called()
 
+    @patch("app.database.get_saved_survey", return_value=None)
+    def test_saved_results_are_session_protected(self, _saved):
+        self.assertEqual(self.client.get("/api/my/results").status_code, 401)
+        self.set_patient_session(42)
+        self.assertEqual(self.client.get("/api/my/results").status_code, 404)
+
+    @patch("app.recover_patient", return_value=None)
+    def test_recover_does_not_grant_access_when_code_is_invalid(self, _recover):
+        response = self.client.post("/api/results/recover", json={
+            "first_name": "Jane", "last_name": "Doe", "email_address": "jane@example.com",
+            "phone_number": "5550100", "recovery_code": "incorrect",
+        })
+        self.assertEqual(response.status_code, 403)
+        with self.client.session_transaction() as session:
+            self.assertNotIn("patient_id", session)
+
+    @patch("app.database.get_saved_survey", return_value=None)
+    @patch("app.recover_patient", return_value=42)
+    def test_recovery_does_not_open_incomplete_survey(self, _recover, _saved):
+        response = self.client.post("/api/results/recover", json={"recovery_code": "test"})
+        self.assertEqual(response.status_code, 404)
+
+    @patch("app.database.update_demographics")
+    @patch("app.database.get_saved_survey", return_value=None)
+    def test_page_two_edit_updates_existing_patient(self, _survey, update):
+        self.set_patient_session(42)
+        payload = {
+            "date_of_birth": "1980-01-02", "sex_at_birth": "Female",
+            "race_ethnicity": ["Asian", "White"],
+        }
+        response = self.client.put("/api/my/demographics", json=payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.get_json()["updated"])
+        self.assertEqual(response.get_json()["results"], None)
+        update.assert_called_once()
+        self.assertEqual(update.call_args.args[0], 42)
+
+    @patch("app.database.update_demographics")
+    def test_page_two_edit_rejects_unauthorized_and_invalid(self, update):
+        valid = {"date_of_birth": "1980-01-02", "sex_at_birth": "Female",
+                 "race_ethnicity": ["White"]}
+        self.assertEqual(self.client.put("/api/my/demographics", json=valid).status_code, 401)
+        self.set_patient_session(42)
+        self.assertEqual(self.client.put("/api/my/demographics",
+                                         json={**valid, "sex_at_birth": "?"}).status_code, 400)
+        update.assert_not_called()
+
     def test_invalid_json_returns_field_errors(self):
         response = self.client.post("/api/patients", json={})
         self.assertEqual(response.status_code, 400)
