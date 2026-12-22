@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from app import app
-from validation import birth_date_bounds, validate_intake
+from validation import birth_date_bounds, validate_intake, validate_survey
 from tests.test_validation import valid_intake, valid_survey
 
 
@@ -200,6 +200,31 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 403)
         with self.client.session_transaction() as session:
             self.assertNotIn("patient_id", session)
+
+    @patch("app.database.get_saved_survey", return_value=validate_survey(valid_survey()))
+    @patch("app.recover_patient", return_value=42)
+    def test_recovery_unlocks_saved_results(self, recover, saved):
+        response = self.client.post("/api/results/recover", json={
+            "first_name": "Jane", "last_name": "Doe",
+            "email_address": "jane@example.com",
+            "phone_number": "5550100", "recovery_code": "valid",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["patient_id"], "42")
+        self.assertTrue(response.get_json()["recommendations"])
+        with self.client.session_transaction() as session:
+            self.assertEqual(session["patient_id"], 42)
+        self.assertEqual(self.client.get("/api/my/results").status_code, 200)
+
+    @patch("app.issue_code", return_value="private-result-code")
+    @patch("app.database.get_saved_survey", return_value=validate_survey(valid_survey()))
+    def test_existing_browser_can_generate_recovery_code(self, saved, issue):
+        self.assertEqual(self.client.post("/api/my/recovery-code").status_code, 401)
+        self.set_patient_session(42)
+        response = self.client.post("/api/my/recovery-code")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["recovery_code"], "private-result-code")
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
 
     @patch("app.database.get_saved_survey", return_value=None)
     @patch("app.recover_patient", return_value=42)
