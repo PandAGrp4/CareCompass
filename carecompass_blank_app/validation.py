@@ -177,6 +177,30 @@ def validate_intake(payload):
     return cleaned
 
 
+def validate_demographics(payload):
+    """Validate the exact fields from intake page 2 without requiring a new intake."""
+    if not isinstance(payload, dict):
+        raise ValidationError({"request": "A JSON object is required."})
+    errors = {}
+    birth = _iso_date(payload.get("date_of_birth"))
+    bounds = birth_date_bounds()
+    if birth is None or not bounds["min"] <= birth <= bounds["max"]:
+        errors["date_of_birth"] = "Choose a valid date for ages 20–79."
+    sex = payload.get("sex_at_birth")
+    if sex not in {"Female", "Male"}:
+        errors["sex_at_birth"] = "Choose a valid option."
+    races = payload.get("race_ethnicity")
+    if not isinstance(races, list) or not races or any(x not in RACE_VALUES for x in races):
+        errors["race_ethnicity"] = "Choose at least one valid option."
+    if errors:
+        raise ValidationError(errors)
+    today = date.today()
+    dob = date.fromisoformat(birth)
+    age = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+    return {"date_of_birth": birth, "sex_at_birth": sex,
+            "race_ethnicity": list(dict.fromkeys(races)), "age_at_intake": age}
+
+
 SURVEY_CHOICES = {
     "insulin": {"Yes", "No"},
     "hypertension": {"Yes", "No", "Pregnancy only", "Borderline only"},
