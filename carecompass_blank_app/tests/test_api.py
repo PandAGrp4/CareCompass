@@ -29,6 +29,7 @@ class ApiTests(unittest.TestCase):
     def set_patient_session(self, patient_id):
         with self.client.session_transaction() as session:
             session["patient_id"] = patient_id
+            session["patient_cohort"] = "pilot-after-december-2026-reset"
 
     @patch("app.database.list_medical_conditions", return_value=["Diabetes"])
     @patch("app.database.create_patient", return_value=42)
