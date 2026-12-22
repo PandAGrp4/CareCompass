@@ -12,6 +12,14 @@ class ApiTests(unittest.TestCase):
         config.start()
         self.addCleanup(config.stop)
         self.client = app.test_client()
+        geocode = patch("app.geocode_intake", return_value={
+            "home": None, "preferred": None, "preferred_entered": False,
+        })
+        geocode.start()
+        self.addCleanup(geocode.stop)
+        save_location = patch("app.database.save_patient_geocodes")
+        save_location.start()
+        self.addCleanup(save_location.stop)
         context = patch("app.database.get_input_context", return_value=validate_intake({
             **valid_intake(), "medical_condition": "Type 2 diabetes",
         }))
@@ -32,6 +40,19 @@ class ApiTests(unittest.TestCase):
         with self.client.session_transaction() as session:
             self.assertEqual(session["patient_id"], 42)
         create_patient.assert_called_once()
+
+    @patch("app.database.get_patient_geocode_status", return_value={
+        "latitude": 40.7, "longitude": -73.9, "geocode_home_status": "stored",
+    })
+    def test_location_requires_signed_patient_session(self, fetch_location):
+        self.assertEqual(self.client.get("/api/patients/42/location").status_code, 403)
+        self.set_patient_session(42)
+        response = self.client.get("/api/patients/42/location")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["geocode_home_status"], "stored")
+        self.assertEqual(response.headers.get("Cache-Control"), "no-store")
+        self.assertEqual(self.client.get("/api/patients/41/location").status_code, 403)
+        fetch_location.assert_called_once_with(42)
 
     @patch("app.database.create_patient")
     def test_missing_or_unknown_measurement_system_is_not_saved(self, create_patient):
