@@ -9,6 +9,7 @@ import psycopg
 
 import database
 from results_recovery import issue_code, recover_patient
+from nearby_doctors import nearest_by_specialty
 from geocoding import geocode_intake
 from research_recommendations import build_research_informed_care_plan
 from model_inputs import prepare_inputs
@@ -209,7 +210,7 @@ def api_save_patient_survey(patient_id):
         }
         report = cluster_report(inputs)
         recommendations = build_research_informed_care_plan(data, intake, report)
-        database.save_patient_survey(patient_id, data)
+        database.upsert_patient_survey(patient_id, data)
         # A recovery code is generated only AFTER the survey is safely stored.
         # An error issuing a code does not erase or invalidate the saved survey.
         recovery_code = None
@@ -341,6 +342,89 @@ def api_update_demographics():
     except (database.DatabaseNotConfigured, psycopg.Error):
         app.logger.error("Demographic update failed")
         return jsonify(message="Could not save demographic changes."), 503
+
+
+@app.get("/api/my/intake")
+def api_my_intake():
+    patient_id = _authorized_patient()
+    if patient_id is None:
+        return jsonify(message="Patient session required."), 401
+    try:
+        return jsonify(database.get_saved_intake(patient_id)), 200, {"Cache-Control": "no-store"}
+    except database.PatientNotFound:
+        return jsonify(message="Patient record not found."), 404
+    except (database.DatabaseNotConfigured, psycopg.Error):
+        app.logger.error("Saved intake could not be loaded.")
+        return jsonify(message="Intake unavailable."), 503
+
+
+@app.put("/api/my/intake")
+def api_replace_my_intake():
+    """Resubmit steps 2-7 in place, preserving first-page contact identity."""
+    patient_id = _authorized_patient()
+    if patient_id is None:
+        return jsonify(message="Patient session required."), 401
+    try:
+        original = database.get_saved_intake(patient_id)
+        submitted = request.get_json(silent=True)
+        if not isinstance(submitted, dict):
+            raise ValidationError({"request": "A JSON object is required."})
+        values = dict(submitted)
+        for field in ("first_name", "last_name", "phone_number", "email_address"):
+            # These fields are used for recovery and cannot change here.
+            values[field] = original[field]
+        validated = validate_intake(values)
+        if validated["medical_condition"] not in database.list_medical_conditions():
+            raise ValidationError({"medical_condition": "Unsupported condition."})
+        database.update_saved_intake(patient_id, validated)
+        if validated.get("location_geocoding_consent"):
+            try:
+                geocodes = {**geocode_intake(validated), "consented": True}
+                database.save_patient_geocodes(patient_id, geocodes)
+            except Exception as error:
+                app.logger.warning("Revised intake geocoding unavailable: %s", type(error).__name__)
+        return jsonify(patient_id=str(patient_id), status="updated"), 200, {
+            "Cache-Control": "no-store",
+        }
+    except ValidationError as error:
+        return jsonify(message="Please correct the intake.", errors=error.errors), 400
+    except database.PatientNotFound:
+        return jsonify(message="Patient not found."), 404
+    except (database.DatabaseNotConfigured, psycopg.Error):
+        app.logger.error("Updating patient intake failed.")
+        return jsonify(message="Could not save intake."), 503
+
+
+@app.get("/api/my/survey")
+def api_my_survey():
+    patient_id = _authorized_patient()
+    if patient_id is None:
+        return jsonify(message="Patient session required."), 401
+    try:
+        saved = database.get_saved_survey(patient_id)
+        if saved is None:
+            return jsonify(message="No saved survey yet."), 404
+        return jsonify(answers=saved), 200, {"Cache-Control": "no-store"}
+    except (database.DatabaseNotConfigured, psycopg.Error):
+        return jsonify(message="Could not load saved survey."), 503
+
+
+@app.get("/api/my/nearby-doctors")
+def api_my_nearby_doctors():
+    patient_id = _authorized_patient()
+    if patient_id is None:
+        return jsonify(message="Patient session required."), 401
+    try:
+        care = _saved_results(patient_id)
+        if care is None:
+            return jsonify(message="Complete the survey first."), 404
+        results = nearest_by_specialty(patient_id, care["recommendations"])
+        return jsonify(results), 200, {"Cache-Control": "no-store"}
+    except database.PatientNotFound:
+        return jsonify(message="Patient not found."), 404
+    except (database.DatabaseNotConfigured, psycopg.Error):
+        app.logger.error("Nearby-doctor lookup failed.")
+        return jsonify(message="Nearby doctors are temporarily unavailable."), 503
 
 
 @app.get("/health")
