@@ -65,8 +65,9 @@ def patient_origin(patient_id):
     return {"status": "ok", "source": source, "latitude": float(lat), "longitude": float(lon)}
 
 
-def nearest_by_specialty(patient_id, recommendations, limit=5):
-    origin = patient_origin(patient_id)
+def nearest_by_specialty(patient_id, recommendations, limit=5, origin_override=None):
+    # Override is only a local per-request search point; never persisted.
+    origin = origin_override if origin_override is not None else patient_origin(patient_id)
     if origin["status"] != "ok":
         return {"status": origin["status"], "source": origin.get("source"), "specialties": {}}
     results = {}
