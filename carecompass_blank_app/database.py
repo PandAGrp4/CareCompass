@@ -245,5 +245,82 @@ def save_patient_survey(patient_id: int, data: dict) -> None:
             )
 
 
+
+def save_patient_geocodes(patient_id: int, geocodes: dict) -> None:
+    """Persist only provider results whose storage terms allow it.
+
+    Temporary Mapbox and Google coordinates are never stored; their status
+    and provider are recorded to explain why coordinates may be absent.
+    """
+    home = geocodes.get("home")
+    preferred = geocodes.get("preferred")
+
+    def coordinates(value):
+        if value and value.persistable:
+            return (value.latitude, value.longitude)
+        return (None, None)
+
+    home_lat, home_lon = coordinates(home)
+    preferred_lat, preferred_lon = coordinates(preferred)
+    home_status = ("stored" if home and home.persistable else
+                   "temporary" if home else "unresolved")
+    preferred_status = ("stored" if preferred and preferred.persistable else
+                        "temporary" if preferred else
+                        "unresolved" if geocodes.get("preferred_entered") else
+                        "not_requested")
+
+    with get_connection() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                UPDATE patient_intake_information
+                   SET latitude=%s, longitude=%s,
+                       geocode_home_status=%s, geocode_home_provider=%s,
+                       geocode_home_accuracy=%s, geocode_home_updated_at=now()
+                 WHERE patient_id=%s
+            """, (
+                home_lat, home_lon, home_status,
+                home.provider if home else None,
+                home.accuracy if home else None, patient_id,
+            ))
+            if cursor.rowcount != 1:
+                raise PatientNotFound(patient_id)
+            cursor.execute("""
+                UPDATE user_database_information
+                   SET preferred_search_latitude=%s,
+                       preferred_search_longitude=%s,
+                       preferred_geocode_status=%s, preferred_geocode_provider=%s,
+                       preferred_geocode_accuracy=%s,
+                       preferred_geocode_updated_at=now()
+                 WHERE patient_id=%s
+            """, (
+                preferred_lat, preferred_lon, preferred_status,
+                preferred.provider if preferred else None,
+                preferred.accuracy if preferred else None, patient_id,
+            ))
+            if cursor.rowcount != 1:
+                raise PatientNotFound(patient_id)
+
+
+def get_patient_geocode_status(patient_id: int) -> dict:
+    """Return location-status metadata to the same browser session only."""
+    with get_connection() as connection:
+        with connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute("""
+                SELECT p.latitude, p.longitude, p.geocode_home_status,
+                       p.geocode_home_provider, p.geocode_home_accuracy,
+                       u.preferred_search_location,
+                       u.preferred_search_latitude, u.preferred_search_longitude,
+                       u.preferred_geocode_status, u.preferred_geocode_provider,
+                       u.preferred_geocode_accuracy
+                  FROM patient_intake_information p
+                  JOIN user_database_information u USING (patient_id)
+                 WHERE p.patient_id=%s
+            """, (patient_id,))
+            row = cursor.fetchone()
+            if row is None:
+                raise PatientNotFound(patient_id)
+            return dict(row)
+
+
 class PatientNotFound(LookupError):
     """The requested patient intake does not exist."""
