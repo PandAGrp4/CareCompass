@@ -18,7 +18,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt pypdf
 COPY app.py database.py validation.py care_plan.py research_recommendations.py cluster_model.py fitted_model.json demo_records.json ./
-COPY geocoding.py results_recovery.py migrate_results_access.py ./
+COPY geocoding.py results_recovery.py migrate_results_access.py nearby_doctors.py ./
 COPY migrate_intake.py migrate_research_standard.py export_research_audit.py extract_new_research_preview.py extract_fulltext_research_preview.py input_contract.py model_inputs.py specialist_clusters.py ./
 COPY migrate_location.py ./
 COPY --from=inputs /spec/input_contract.json ./
