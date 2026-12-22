@@ -72,6 +72,8 @@ def main():
                 "WHERE specialist_id = ANY(%s)", (list(EXPECTED_SPECIALTIES),)
             )
             named = dict(cur.fetchall())
+            cur.execute("SELECT specialist_id, specialist_name FROM public.specialists ORDER BY specialist_id")
+            print("SPECIALIST_CATALOG " + repr(cur.fetchall()), flush=True)
             for sid, keywords in EXPECTED_SPECIALTIES.items():
                 if sid not in named or not any(k in named[sid].lower() for k in keywords):
                     raise RuntimeError(
