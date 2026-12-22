@@ -1,4 +1,4 @@
-"""Forward geocoding with Mapbox -> Google -> US Census fallback.
+"""Forward geocoding with Census primary; Google then Mapbox opt-in fallbacks.
 
 Provider results are not all licensed for indefinite retention. Only a
 Mapbox permanent-geocoding result or a Census result is persisted; Google's
@@ -173,7 +173,11 @@ def geocode(address, zipcode="", allow_area=False):
     address = (address or "").strip()
     if not address or len(address) > 256:
         return None
-    providers = (("mapbox", _mapbox), ("google", _google), ("census", _census))
+    providers = [("census", _census)]
+    # Commercial providers are disabled by default, even if credentials happen
+    # to be present. Explicit opt-in is required to enable either fallback.
+    if os.getenv("ENABLE_SECONDARY_GEOCODERS", "").strip().lower() == "true":
+        providers.extend((("google", _google), ("mapbox", _mapbox)))
     for name, lookup in providers:
         if name == "mapbox" and not os.getenv("MAPBOX_ACCESS_TOKEN"):
             continue

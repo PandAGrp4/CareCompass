@@ -33,4 +33,5 @@ jobs:
           cache: npm
           cache-dependency-path: carecompass_blank_app/frontend/package-lock.json
       - run: npm ci
+      - run: node --test src/data/cdcSpecialistLinks.test.js
       - run: npm run build

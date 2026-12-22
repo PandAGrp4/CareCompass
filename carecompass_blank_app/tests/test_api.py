@@ -301,7 +301,6 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.get_json()["status"], "ok")
         nearest.assert_called_once_with(42, [{"specialist": "Endocrinologist"}])
 
-    @patch("app.database.set_preferred_search_zip")
     @patch("app.nearest_by_specialty", return_value={
         "status": "ok", "source": "preferred", "specialties": {
             "Endocrinologist": [{"doctor_id": 3, "distance_miles": 0.8}],
@@ -313,7 +312,7 @@ class ApiTests(unittest.TestCase):
     @patch("geocoding._census", return_value=GeoResult(
         40.748, -73.99, "census", "zcta_center_approximate", True))
     def test_zip_search_returns_nearest_results_without_paid_key(
-        self, census, saved, nearest, update,
+        self, census, saved, nearest,
     ):
         self.set_patient_session(42)
         response = self.client.post("/api/my/doctor-search-location", json={
@@ -323,13 +322,14 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.get_json()["location"]["zip_code"], "10001")
         self.assertEqual(response.get_json()["nearby"]["specialties"]["Endocrinologist"][0]["doctor_id"], 3)
         census.assert_called_once_with("10001", "", allow_area=True)
-        update.assert_called_once()
-        self.assertEqual(update.call_args.args[0:2], (42, "10001"))
-        nearest.assert_called_once_with(42, [{"specialist": "Endocrinologist"}])
+        nearest.assert_called_once_with(
+            42, [{"specialist": "Endocrinologist"}],
+            origin_override={"status": "ok", "source": "temporary_zip",
+                             "latitude": 40.748, "longitude": -73.99},
+        )
 
-    @patch("app.database.set_preferred_search_zip")
     @patch("geocoding._census")
-    def test_zip_search_requires_signed_session_and_opt_in(self, census, update):
+    def test_zip_search_requires_signed_session_and_opt_in(self, census):
         self.assertEqual(self.client.post("/api/my/doctor-search-location",
                          json={"zip_code": "10001", "consent": True}).status_code, 401)
         self.set_patient_session(42)
@@ -338,7 +338,6 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/my/doctor-search-location",
                          json={"zip_code": "bad", "consent": True}).status_code, 400)
         census.assert_not_called()
-        update.assert_not_called()
 
     def test_invalid_json_returns_field_errors(self):
         response = self.client.post("/api/patients", json={})

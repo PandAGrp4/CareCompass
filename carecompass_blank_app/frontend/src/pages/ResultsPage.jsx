@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import BrandStamp from "./BrandStamp.jsx";
 import NearbyDoctors from "./NearbyDoctors.jsx";
+import { cdcSpecialistUrl } from "../data/cdcSpecialistLinks.js";
 
 const sections = [
   ["General health", {
@@ -273,10 +274,10 @@ export default function ResultsPage({ surveyResult }) {
           <section className="results-panel" aria-labelledby="doctor-search-heading">
             <h2 id="doctor-search-heading">Find specialists near a ZIP code</h2>
             <p>
-              Enter a five-digit U.S. ZIP code to see the five nearest listed
-              doctors for each recommended specialty. This pilot uses approximate
-              Census ZIP-area coordinates and does not require a paid map account.
-              Changing this location does not alter your home address.
+              Enter a five-digit U.S. ZIP code to find up to five nearby listed
+              doctors for each recommended specialty. This uses approximate Census
+              ZIP-area coordinates, without a paid map account. Your ZIP search
+              and its coordinates are not saved to your patient record.
             </p>
             <form onSubmit={searchDoctorsByZip}>
               <label>
@@ -289,8 +290,8 @@ export default function ResultsPage({ surveyResult }) {
               <label className="full-width checkbox-option" style={{ marginTop: "12px" }}>
                 <input type="checkbox" required checked={zipConsent}
                   onChange={e => setZipConsent(e.target.checked)} />
-                <span>I agree to use this ZIP code for approximate location matching
-                  and save it as my preferred search location.</span>
+                <span>I agree to use this ZIP code for this search only.
+                  It will not be saved to my patient record.</span>
               </label>
               <button className="primary-form-button results-panel-action" type="submit"
                 disabled={zipLoading}>
@@ -319,8 +320,16 @@ export default function ResultsPage({ surveyResult }) {
                       <p><strong>What they do</strong> {item.role}</p>
                       <p><strong>Next step</strong> {item.next_step}</p>
                       {item.source && (
-                        <p><a href={item.source}>Learn about {item.specialist.toLowerCase()} care</a></p>
+                        <p><a href={item.source} target="_blank" rel="noopener noreferrer">
+                          Learn about {item.specialist.toLowerCase()} care
+                        </a></p>
                       )}
+                      <p>
+                        <a href={cdcSpecialistUrl(item.specialist)}
+                           target="_blank" rel="noopener noreferrer">
+                          CDC: Learn about {item.specialist.toLowerCase()} and diabetes care
+                        </a>
+                      </p>
                       <NearbyDoctors specialist={item.specialist}
                         doctors={nearby.specialties?.[item.specialist]}
                         status={nearby.status} source={nearby.source} />

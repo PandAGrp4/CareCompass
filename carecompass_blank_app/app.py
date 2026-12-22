@@ -417,7 +417,7 @@ def api_my_survey():
 
 @app.post("/api/my/doctor-search-location")
 def api_set_my_doctor_search_location():
-    """Set an approximate US ZIP-area search with explicit opt-in and no paid key."""
+    """Search from a temporary ZIP coordinate with explicit opt-in and no paid key."""
     patient_id = _authorized_patient()
     if patient_id is None:
         return jsonify(message="Patient session required."), 401
@@ -436,16 +436,25 @@ def api_set_my_doctor_search_location():
         result = _census(zip_code, "", allow_area=True)
         if result is None:
             return jsonify(message="No Census ZIP-area location was found. Try another ZIP."), 422
-        database.set_preferred_search_zip(patient_id, zip_code, result)
+        # Search only: do not store the ZIP or its coordinates anywhere.
         care = _saved_results(patient_id)
-        matches = nearest_by_specialty(patient_id, care["recommendations"]) if care else None
+        if care is None:
+            return jsonify(message="Complete the health survey first."), 404
+        matches = nearest_by_specialty(
+            patient_id,
+            care["recommendations"],
+            origin_override={
+                "status": "ok", "source": "temporary_zip",
+                "latitude": result.latitude, "longitude": result.longitude,
+            },
+        )
         return jsonify(location={
             "source": "preferred", "zip_code": zip_code,
             "accuracy": "approximate ZIP-area center",
             "provider": result.provider,
         }, nearby=matches), 200, {"Cache-Control": "no-store"}
     except (database.DatabaseNotConfigured, psycopg.Error):
-        app.logger.error("Could not save preferred ZIP search.")
+        app.logger.error("Temporary ZIP directory lookup unavailable.")
         return jsonify(message="ZIP search temporarily unavailable."), 503
     except Exception as error:
         # Never expose patient location, query strings or credentials.
