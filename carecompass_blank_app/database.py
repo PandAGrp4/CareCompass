@@ -443,7 +443,7 @@ def update_saved_intake(patient_id: int, data: dict) -> None:
             ))
             cur.execute("""
                 UPDATE user_database_information SET
-                    apartment_number=%s, insurance_company=%s,
+                    street_number=%s, apartment_number=%s, insurance_company=%s,
                     plan_type=%s, group_number=%s, emergency_contact=%s,
                     emergency_relationship=%s, emergency_phone_number=%s,
                     preferred_search_location=%s,
@@ -455,7 +455,7 @@ def update_saved_intake(patient_id: int, data: dict) -> None:
                     preferred_geocode_accuracy=NULL, updated_at=now()
                 WHERE patient_id=%s
             """, (
-                data.get("apartment_number"), data.get("insurance_company"),
+                data["street_number"], data.get("apartment_number"), data.get("insurance_company"),
                 data.get("plan_type"), data.get("group_number"),
                 data.get("emergency_contact"), data.get("emergency_relationship"),
                 data.get("emergency_phone_number"),
