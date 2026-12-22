@@ -374,5 +374,129 @@ def update_demographics(patient_id: int, values: dict) -> None:
                   values["race_ethnicity"], values["age_at_intake"], patient_id))
 
 
+def get_saved_intake(patient_id: int) -> dict:
+    """Authorized patient's original intake, including contact and editable fields."""
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("""
+                SELECT u.first_name, u.last_name, u.middle_name,
+                       u.phone_number, u.email_address, u.street_number,
+                       u.apartment_number, u.insurance_company, u.plan_type,
+                       u.group_number, u.emergency_contact,
+                       u.emergency_relationship, u.emergency_phone_number,
+                       u.preferred_search_location, u.location_geocoding_consent,
+                       p.date_of_birth, p.sex_at_birth, p.race_ethnicity,
+                       p.height, p.weight, p.medical_condition,
+                       p.age_at_diagnosis, p.currently_pregnant, p.disease_stage,
+                       p.comorbidities, p.father_medical_conditions,
+                       p.mother_medical_conditions, p.street_name,
+                       p.city, p.state, p.zip_code
+                  FROM user_database_information u
+                  JOIN patient_intake_information p USING (patient_id)
+                 WHERE u.patient_id=%s
+            """, (patient_id,))
+            data = cur.fetchone()
+            if data is None:
+                raise PatientNotFound(patient_id)
+            result = dict(data)
+            result["date_of_birth"] = result["date_of_birth"].isoformat()
+            # Postgres stores height in cm and weight in lb; the frontend will
+            # prefill a metric-height / imperial-weight measurement snapshot.
+            result["height"] = str(result["height"])
+            result["weight"] = str(result["weight"])
+            result["currently_pregnant"] = "Yes" if result["currently_pregnant"] else "No"
+            return result
+
+
+def update_saved_intake(patient_id: int, data: dict) -> None:
+    """Update page 2 onward without duplicating an intake or changing identity."""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT 1 FROM user_database_information WHERE patient_id=%s FOR UPDATE
+            """, (patient_id,))
+            if cur.fetchone() is None:
+                raise PatientNotFound(patient_id)
+            cur.execute("""
+                UPDATE patient_intake_information SET
+                    date_of_birth=%s, sex_at_birth=%s, race_ethnicity=%s,
+                    height=%s, weight=%s, medical_condition=%s,
+                    age_at_diagnosis=%s, currently_pregnant=%s,
+                    age_at_intake=%s, intake_bmi=%s, disease_stage=%s,
+                    comorbidities=%s, father_medical_conditions=%s,
+                    mother_medical_conditions=%s,
+                    street_name=%s, city=%s, state=%s, zip_code=%s,
+                    latitude=NULL, longitude=NULL,
+                    geocode_home_status='unresolved',
+                    geocode_home_provider=NULL, geocode_home_accuracy=NULL,
+                    updated_at=now()
+                WHERE patient_id=%s
+            """, (
+                data["date_of_birth"], data["sex_at_birth"],
+                data["race_ethnicity"], data["height"], data["weight"],
+                data["medical_condition"], data["age_at_diagnosis"],
+                data["currently_pregnant"], data["age_at_intake"], data["bmi"],
+                data["disease_stage"], data.get("comorbidities"),
+                data.get("father_medical_conditions"),
+                data.get("mother_medical_conditions"), data["street_name"],
+                data["city"], data["state"], data["zip_code"], patient_id,
+            ))
+            cur.execute("""
+                UPDATE user_database_information SET
+                    apartment_number=%s, insurance_company=%s,
+                    plan_type=%s, group_number=%s, emergency_contact=%s,
+                    emergency_relationship=%s, emergency_phone_number=%s,
+                    preferred_search_location=%s,
+                    location_geocoding_consent=%s,
+                    preferred_search_latitude=NULL,
+                    preferred_search_longitude=NULL,
+                    preferred_geocode_status='unresolved',
+                    preferred_geocode_provider=NULL,
+                    preferred_geocode_accuracy=NULL, updated_at=now()
+                WHERE patient_id=%s
+            """, (
+                data.get("apartment_number"), data.get("insurance_company"),
+                data.get("plan_type"), data.get("group_number"),
+                data.get("emergency_contact"), data.get("emergency_relationship"),
+                data.get("emergency_phone_number"),
+                data.get("preferred_search_location"),
+                data.get("location_geocoding_consent", False), patient_id,
+            ))
+
+
+def upsert_patient_survey(patient_id: int, data: dict) -> None:
+    """Replace an authorized user's previous survey, not another patient's."""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM patient_intake_information WHERE patient_id=%s", (patient_id,))
+            if cur.fetchone() is None:
+                raise PatientNotFound(patient_id)
+            columns = ", ".join(("patient_id", *SURVEY_COLUMNS))
+            holders = ", ".join(["%s"] * (len(SURVEY_COLUMNS) + 1))
+            updates = ", ".join(f"{key}=EXCLUDED.{key}" for key in SURVEY_COLUMNS)
+            cur.execute(
+                f"INSERT INTO patient_health_survey ({columns}) VALUES ({holders}) "
+                f"ON CONFLICT (patient_id) DO UPDATE SET {updates}",
+                (patient_id, *(data[column] for column in SURVEY_COLUMNS)),
+            )
+
+
+def get_nearby_doctor_rows() -> list[dict]:
+    """Directory only. Do not expose entire physician coordinates to the browser."""
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("""
+                SELECT d.doctor_id, d.doctor_first_name, d.doctor_last_name,
+                       d.doctor_title, d.specialist_id,
+                       d.office_business_name, d.office_street_address,
+                       d.office_city, d.office_state, d.office_zip_code,
+                       d.website_link, d.office_latitude, d.office_longitude
+                FROM doctors d
+                WHERE d.office_latitude IS NOT NULL
+                  AND d.office_longitude IS NOT NULL
+            """)
+            return list(cur.fetchall())
+
+
 class PatientNotFound(LookupError):
     """The requested patient intake does not exist."""
