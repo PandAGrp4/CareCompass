@@ -12,30 +12,45 @@ class GeocodingTests(unittest.TestCase):
         geocoding._FAILURES.clear()
         geocoding._DISABLED_UNTIL.clear()
 
-    @patch.dict(os.environ, {"MAPBOX_ACCESS_TOKEN": "test-token", "GOOGLE_MAPS_API_KEY": "test-key"})
+    @patch.dict(os.environ, {"MAPBOX_ACCESS_TOKEN": "test-token", "GOOGLE_MAPS_API_KEY": "test-key",
+                               "ENABLE_SECONDARY_GEOCODERS": "true"})
     @patch("geocoding._census")
     @patch("geocoding._google")
     @patch("geocoding._mapbox")
-    def test_fallback_in_requested_order(self, mapbox, google, census):
-        mapbox.side_effect = TimeoutError("simulated failure")
-        google.return_value = None
-        census.return_value = GeoResult(40.7, -73.9, "census", "street_range_approximation", True)
+    def test_census_primary_falls_back_to_google_then_mapbox(self, mapbox, google, census):
+        census.side_effect = TimeoutError("Census temporarily unavailable")
+        google.side_effect = TimeoutError("Google temporarily unavailable")
+        mapbox.return_value = GeoResult(40.7, -73.9, "mapbox", "address", False)
         result = geocode("123 Main St, New York, NY 10001", "10001")
-        self.assertEqual(result.provider, "census")
-        self.assertTrue(result.persistable)
-        self.assertEqual(mapbox.call_count, 1)
-        self.assertEqual(google.call_count, 1)
+        self.assertEqual(result.provider, "mapbox")
         self.assertEqual(census.call_count, 1)
+        self.assertEqual(google.call_count, 1)
+        self.assertEqual(mapbox.call_count, 1)
 
-    @patch.dict(os.environ, {"MAPBOX_ACCESS_TOKEN": "test-token", "GOOGLE_MAPS_API_KEY": "test-key"})
+    @patch.dict(os.environ, {"MAPBOX_ACCESS_TOKEN": "test-token", "GOOGLE_MAPS_API_KEY": "test-key",
+                               "ENABLE_SECONDARY_GEOCODERS": "false"})
     @patch("geocoding._census")
     @patch("geocoding._google")
     @patch("geocoding._mapbox")
-    def test_primary_success_does_not_call_fallback(self, mapbox, google, census):
-        mapbox.return_value = GeoResult(40.7, -73.9, "mapbox", "rooftop", True)
-        self.assertEqual(geocode("123 Main St", "10001").provider, "mapbox")
+    def test_census_primary_and_commercial_providers_disabled(self, mapbox, google, census):
+        census.return_value = GeoResult(40.7, -73.9, "census", "street_range_approximation", True)
+        self.assertEqual(geocode("123 Main St", "10001").provider, "census")
         google.assert_not_called()
-        census.assert_not_called()
+        mapbox.assert_not_called()
+
+    @patch.dict(os.environ, {"MAPBOX_ACCESS_TOKEN": "test-token", "GOOGLE_MAPS_API_KEY": "test-key"},
+                clear=True)
+    @patch("geocoding._census")
+    @patch("geocoding._google")
+    @patch("geocoding._mapbox")
+    def test_commercial_geocoders_disabled_by_default_even_when_keys_exist(
+        self, mapbox, google, census,
+    ):
+        census.return_value = None
+        self.assertIsNone(geocode("123 Main St", "10001"))
+        census.assert_called_once()
+        google.assert_not_called()
+        mapbox.assert_not_called()
 
     @patch.dict(os.environ, {"MAPBOX_ACCESS_TOKEN": "", "GOOGLE_MAPS_API_KEY": ""})
     @patch("geocoding._census")
