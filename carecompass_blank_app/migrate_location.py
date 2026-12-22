@@ -16,6 +16,7 @@ ALTERS = (
     """,
     """
     ALTER TABLE user_database_information
+      ADD COLUMN IF NOT EXISTS location_geocoding_consent boolean NOT NULL DEFAULT false,
       ADD COLUMN IF NOT EXISTS preferred_geocode_status varchar(24),
       ADD COLUMN IF NOT EXISTS preferred_geocode_provider varchar(24),
       ADD COLUMN IF NOT EXISTS preferred_geocode_accuracy varchar(60),
