@@ -8,12 +8,13 @@ from flask import Flask, jsonify, request, send_from_directory, session
 import psycopg
 
 import database
+from results_recovery import issue_code, recover_patient
 from geocoding import geocode_intake
 from research_recommendations import build_research_informed_care_plan
 from model_inputs import prepare_inputs
 from specialist_clusters import cluster_report
 from cluster_model import get_cluster_results
-from validation import ValidationError, birth_date_bounds, validate_intake, validate_survey
+from validation import ValidationError, birth_date_bounds, validate_intake, validate_survey, validate_demographics
 
 # Local development uses .env; Railway's environment variables take precedence.
 load_dotenv(Path(__file__).with_name(".env"), override=False)
@@ -25,6 +26,7 @@ app.config.update(
     SECRET_KEY=os.environ.get("CARECOMPASS_SESSION_SECRET"),
     SESSION_COOKIE_SECURE=bool(os.environ.get("RAILWAY_ENVIRONMENT_ID")),
     SESSION_COOKIE_SAMESITE="Lax",
+    PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(days=30),
 )
 
 
@@ -140,6 +142,7 @@ def api_create_patient():
             return jsonify(message="Patient intake is not configured."), 503
         patient_id = database.create_patient(data)
         session["patient_id"] = patient_id
+        session.permanent = True
         # The intake record is saved first. Third-party location outages never
         # prevent registration, survey completion, or care recommendations.
         consented = bool(data.get("location_geocoding_consent"))
@@ -207,9 +210,17 @@ def api_save_patient_survey(patient_id):
         report = cluster_report(inputs)
         recommendations = build_research_informed_care_plan(data, intake, report)
         database.save_patient_survey(patient_id, data)
+        # A recovery code is generated only AFTER the survey is safely stored.
+        # An error issuing a code does not erase or invalidate the saved survey.
+        recovery_code = None
+        try:
+            recovery_code = issue_code(patient_id)
+        except (psycopg.Error, RuntimeError) as error:
+            app.logger.error("Recovery code could not be issued: %s", type(error).__name__)
         return (
             jsonify(patient_id=str(patient_id), status="saved", recommendations=recommendations,
-                    input_readiness=readiness, cluster_report=report),
+                    input_readiness=readiness, cluster_report=report,
+                    recovery_code=recovery_code),
             201,
             {"Cache-Control": "no-store"},
         )
@@ -227,6 +238,92 @@ def api_save_patient_survey(patient_id):
             type(error).__name__, error.sqlstate or "unavailable",
         )
         return jsonify(message="The survey could not be saved. Please try again."), 503
+
+
+def _authorized_patient():
+    patient_id = session.get("patient_id")
+    return patient_id if isinstance(patient_id, int) else None
+
+
+def _saved_results(patient_id):
+    answers = database.get_saved_survey(patient_id)
+    if answers is None:
+        return None
+    intake = database.get_input_context(patient_id)
+    inputs = prepare_inputs(intake, answers)
+    report = cluster_report(inputs)
+    recommendations = build_research_informed_care_plan(answers, intake, report)
+    return {"patient_id": str(patient_id), "status": "saved",
+            "answers": answers, "recommendations": recommendations}
+
+
+@app.get("/api/my/results")
+def api_my_results():
+    patient_id = _authorized_patient()
+    if patient_id is None:
+        return jsonify(message="A verified patient session is required."), 401
+    try:
+        result = _saved_results(patient_id)
+        if result is None:
+            return jsonify(message="No completed survey available."), 404
+        return jsonify(result), 200, {"Cache-Control": "no-store"}
+    except (database.DatabaseNotConfigured, psycopg.Error):
+        app.logger.error("Saved results could not be loaded")
+        return jsonify(message="Results unavailable."), 503
+
+
+@app.post("/api/results/recover")
+def api_results_recover():
+    try:
+        patient_id = recover_patient(request.get_json(silent=True))
+        if patient_id is None:
+            return jsonify(message="Details or recovery code did not match."), 403
+        result = _saved_results(patient_id)
+        if result is None:
+            return jsonify(message="No completed survey available."), 404
+        session.clear()
+        session["patient_id"] = patient_id
+        session.permanent = True
+        return jsonify(result), 200, {"Cache-Control": "no-store"}
+    except (database.DatabaseNotConfigured, psycopg.Error):
+        app.logger.error("Results recovery could not be completed")
+        return jsonify(message="Results recovery unavailable."), 503
+
+
+@app.get("/api/my/demographics")
+def api_my_demographics():
+    patient_id = _authorized_patient()
+    if patient_id is None:
+        return jsonify(message="Patient session required."), 401
+    try:
+        info = database.get_demographics(patient_id)
+        info["date_of_birth"] = info["date_of_birth"].isoformat()
+        return jsonify(info), 200, {"Cache-Control": "no-store"}
+    except database.PatientNotFound:
+        return jsonify(message="Patient not found."), 404
+    except (database.DatabaseNotConfigured, psycopg.Error):
+        return jsonify(message="Demographic information unavailable."), 503
+
+
+@app.put("/api/my/demographics")
+def api_update_demographics():
+    patient_id = _authorized_patient()
+    if patient_id is None:
+        return jsonify(message="Patient session required."), 401
+    try:
+        values = validate_demographics(request.get_json(silent=True))
+        database.update_demographics(patient_id, values)
+        result = _saved_results(patient_id)
+        return jsonify(updated=True, results=result), 200, {"Cache-Control": "no-store"}
+    except ValidationError as error:
+        return jsonify(message="Please correct the demographic fields.", errors=error.errors), 400
+    except ValueError as error:
+        return jsonify(message=str(error)), 400
+    except database.PatientNotFound:
+        return jsonify(message="Patient not found."), 404
+    except (database.DatabaseNotConfigured, psycopg.Error):
+        app.logger.error("Demographic update failed")
+        return jsonify(message="Could not save demographic changes."), 503
 
 
 @app.get("/health")
