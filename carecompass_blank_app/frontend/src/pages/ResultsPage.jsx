@@ -64,11 +64,13 @@ function AnswerSection({ title, rows }) {
 }
 
 export default function ResultsPage({ surveyResult }) {
-  const patientId = sessionStorage.getItem("carecompass_patient_id");
-  const surveySaved = Boolean(patientId) &&
-    sessionStorage.getItem("carecompass_completed_survey") === patientId;
-  const answers = surveyResult?.patientId === patientId ? surveyResult.answers : null;
-  const recommendations = answers ? surveyResult.recommendations : null;
+  const [restored, setRestored] = useState(null);
+  const [restoreStatus, setRestoreStatus] = useState("loading");
+  const result = surveyResult || restored;
+  const patientId = result?.patientId || sessionStorage.getItem("carecompass_patient_id");
+  const answers = result?.answers || null;
+  const recommendations = result?.recommendations || null;
+  const surveySaved = Boolean(answers && recommendations);
   const heading = useRef(null);
   const [locationStatus, setLocationStatus] = useState(null);
 
@@ -77,6 +79,29 @@ export default function ResultsPage({ surveyResult }) {
     heading.current?.focus();
     window.scrollTo(0, 0);
   }, []);
+
+  useEffect(() => {
+    if (surveyResult?.answers) {
+      setRestoreStatus("ready");
+      return;
+    }
+    const controller = new AbortController();
+    fetch("/api/my/results", {
+      credentials: "same-origin", cache: "no-store", signal: controller.signal,
+    }).then(async response => {
+      if (!response.ok) throw Error("No saved results available in this browser.");
+      const data = await response.json();
+      const patient = String(data.patient_id);
+      sessionStorage.setItem("carecompass_patient_id", patient);
+      sessionStorage.setItem("carecompass_completed_survey", patient);
+      setRestored({ patientId: patient, answers: data.answers,
+                    recommendations: data.recommendations });
+      setRestoreStatus("ready");
+    }).catch(error => {
+      if (error.name !== "AbortError") setRestoreStatus("unavailable");
+    });
+    return () => controller.abort();
+  }, [surveyResult]);
 
   useEffect(() => {
     if (!surveySaved || !patientId) return;
@@ -109,10 +134,17 @@ export default function ResultsPage({ surveyResult }) {
             {patientId ? "Complete your health survey to finish." : "Start with the intake form, then complete the health survey."}
           </p>
         )}
-        {!surveySaved && (
-          <Link className="results-action" to={patientId ? "/survey" : "/intake"}>
-            {patientId ? "Continue to health survey" : "Start intake"}
-          </Link>
+        {!surveySaved && restoreStatus === "loading" && (
+          <p className="intro-copy">Checking for your saved results…</p>
+        )}
+        {!surveySaved && restoreStatus === "unavailable" && (
+          <p className="intro-copy">
+            Results are not available in this browser. You can recover them using
+            your first-page contact details and private recovery code.
+          </p>
+        )}
+        {!surveySaved && restoreStatus !== "loading" && (
+          <Link className="results-action" to="/results/recover">Recover saved results</Link>
         )}
       </section>
 
@@ -141,6 +173,28 @@ export default function ResultsPage({ surveyResult }) {
               )}
             </section>
           )}
+          {surveyResult?.recoveryCode && (
+            <section className="results-panel" aria-label="Private results recovery code">
+              <h2>Save your results recovery code</h2>
+              <p>Keep this code somewhere private. It is shown only after submission.
+                 It lets you recover these results on another device together with
+                 the contact information from your first intake page. It expires
+                 in 30 days. Anyone who has the code and those details could
+                 access your health results.</p>
+              <p><strong>Recovery code:</strong> <code>{surveyResult.recoveryCode}</code></p>
+              <button type="button" onClick={() => navigator.clipboard?.writeText(surveyResult.recoveryCode)}>
+                Copy recovery code
+              </button>
+            </section>
+          )}
+          <section className="results-panel">
+            <h2>Review your intake information</h2>
+            <p>Change the demographic information from page 2 of your intake
+               and recalculate the care team using your saved health survey.</p>
+            <Link className="results-action" to="/intake/demographics">
+              Edit page 2: Demographic Information
+            </Link>
+          </section>
           <section aria-labelledby="recommendations-title">
             <h2 id="recommendations-title">Recommended care team</h2>
             {recommendations?.length ? (
