@@ -9,6 +9,7 @@ from dataclasses import dataclass
 import json
 import logging
 import os
+import re
 from time import monotonic
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -126,6 +127,30 @@ def _google(address, zipcode, allow_area=False):
 
 
 def _census(address, zipcode, allow_area=False):
+    # The Census address geocoder needs a street number. For a preferred
+    # 5-digit ZIP search use the Census TIGERweb ZCTA's approximate center.
+    # ZCTAs approximate ZIP delivery areas; they are not exact addresses.
+    if allow_area and re.fullmatch(r"[0-9]{5}", address.strip()):
+        payload = _get_json(
+            "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/"
+            "PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query",
+            {
+                "where": f"ZCTA5='{address.strip()}'",
+                "outFields": "ZCTA5,CENTLAT,CENTLON",
+                "returnGeometry": "false",
+                "f": "json",
+            },
+        )
+        for feature in payload.get("features", []):
+            attrs = feature.get("attributes") or {}
+            if attrs.get("ZCTA5") == address.strip():
+                result = _point(
+                    attrs.get("CENTLAT"), attrs.get("CENTLON"),
+                    "census", "zcta_center_approximate", True,
+                )
+                if result:
+                    return result
+        return None
     payload = _get_json(
         "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress",
         {"address": address, "benchmark": "Public_AR_Current", "format": "json"},
