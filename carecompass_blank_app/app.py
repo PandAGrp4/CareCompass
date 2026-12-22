@@ -142,11 +142,13 @@ def api_create_patient():
         session["patient_id"] = patient_id
         # The intake record is saved first. Third-party location outages never
         # prevent registration, survey completion, or care recommendations.
-        location = {"home": None, "preferred": None, "preferred_entered": bool(
-            data.get("preferred_search_location")
-        )}
+        consented = bool(data.get("location_geocoding_consent"))
+        location = {"home": None, "preferred": None,
+                    "preferred_entered": bool(data.get("preferred_search_location")),
+                    "consented": consented}
         try:
-            location = geocode_intake(data)
+            if consented:
+                location = {**geocode_intake(data), "consented": True}
             database.save_patient_geocodes(patient_id, location)
         except (psycopg.Error, OSError, ValueError) as error:
             # Do not log the patient address, response, or geocoding API keys.
