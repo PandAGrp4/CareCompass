@@ -262,9 +262,12 @@ def save_patient_geocodes(patient_id: int, geocodes: dict) -> None:
 
     home_lat, home_lon = coordinates(home)
     preferred_lat, preferred_lon = coordinates(preferred)
-    home_status = ("stored" if home and home.persistable else
+    consented = bool(geocodes.get("consented"))
+    home_status = ("not_requested" if not consented else
+                   "stored" if home and home.persistable else
                    "temporary" if home else "unresolved")
-    preferred_status = ("stored" if preferred and preferred.persistable else
+    preferred_status = ("not_requested" if not consented else
+                        "stored" if preferred and preferred.persistable else
                         "temporary" if preferred else
                         "unresolved" if geocodes.get("preferred_entered") else
                         "not_requested")
@@ -288,12 +291,13 @@ def save_patient_geocodes(patient_id: int, geocodes: dict) -> None:
                 UPDATE user_database_information
                    SET preferred_search_latitude=%s,
                        preferred_search_longitude=%s,
+                       location_geocoding_consent=%s,
                        preferred_geocode_status=%s, preferred_geocode_provider=%s,
                        preferred_geocode_accuracy=%s,
                        preferred_geocode_updated_at=now()
                  WHERE patient_id=%s
             """, (
-                preferred_lat, preferred_lon, preferred_status,
+                preferred_lat, preferred_lon, consented, preferred_status,
                 preferred.provider if preferred else None,
                 preferred.accuracy if preferred else None, patient_id,
             ))
@@ -308,7 +312,7 @@ def get_patient_geocode_status(patient_id: int) -> dict:
             cursor.execute("""
                 SELECT p.latitude, p.longitude, p.geocode_home_status,
                        p.geocode_home_provider, p.geocode_home_accuracy,
-                       u.preferred_search_location,
+                       u.preferred_search_location, u.location_geocoding_consent,
                        u.preferred_search_latitude, u.preferred_search_longitude,
                        u.preferred_geocode_status, u.preferred_geocode_provider,
                        u.preferred_geocode_accuracy
