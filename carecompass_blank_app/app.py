@@ -21,6 +21,7 @@ from validation import ValidationError, birth_date_bounds, validate_intake, vali
 load_dotenv(Path(__file__).with_name(".env"), override=False)
 
 FRONTEND_DIST = Path(__file__).parent / "frontend" / "dist"
+PATIENT_COHORT = "pilot-after-december-2026-reset"
 
 app = Flask(__name__)
 app.config.update(
@@ -143,6 +144,7 @@ def api_create_patient():
             return jsonify(message="Patient intake is not configured."), 503
         patient_id = database.create_patient(data)
         session["patient_id"] = patient_id
+        session["patient_cohort"] = PATIENT_COHORT
         session.permanent = True
         # The intake record is saved first. Third-party location outages never
         # prevent registration, survey completion, or care recommendations.
@@ -183,7 +185,7 @@ def api_create_patient():
 @app.get("/api/patients/<int:patient_id>/location")
 def api_patient_location(patient_id):
     """Location information is accessible only within the signed intake session."""
-    if session.get("patient_id") != patient_id:
+    if _authorized_patient() != patient_id:
         return jsonify(message="Patient session required."), 403
     try:
         return jsonify(database.get_patient_geocode_status(patient_id)), 200, {"Cache-Control": "no-store"}
@@ -196,7 +198,7 @@ def api_patient_location(patient_id):
 
 @app.post("/api/patients/<int:patient_id>/survey")
 def api_save_patient_survey(patient_id):
-    if session.get("patient_id") != patient_id:
+    if _authorized_patient() != patient_id:
         return jsonify(message="Please complete intake in this browser before submitting the survey."), 403
     try:
         data = validate_survey(request.get_json(silent=True))
@@ -243,6 +245,8 @@ def api_save_patient_survey(patient_id):
 
 def _authorized_patient():
     patient_id = session.get("patient_id")
+    if session.get("patient_cohort") != PATIENT_COHORT:
+        return None
     return patient_id if isinstance(patient_id, int) else None
 
 
@@ -301,6 +305,7 @@ def api_results_recover():
             return jsonify(message="No completed survey available."), 404
         session.clear()
         session["patient_id"] = patient_id
+        session["patient_cohort"] = PATIENT_COHORT
         session.permanent = True
         return jsonify(result), 200, {"Cache-Control": "no-store"}
     except (database.DatabaseNotConfigured, psycopg.Error):
