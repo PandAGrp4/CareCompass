@@ -59,7 +59,7 @@ def _point(lat, lon, provider, accuracy, persistable):
     return GeoResult(latitude, longitude, provider, accuracy, persistable)
 
 
-def _mapbox(address, zipcode):
+def _mapbox(address, zipcode, allow_area=False):
     token = os.getenv("MAPBOX_ACCESS_TOKEN", "").strip()
     if not token:
         return None
@@ -72,7 +72,8 @@ def _mapbox(address, zipcode):
     })
     for feature in payload.get("features", []):
         properties = feature.get("properties") or {}
-        if properties.get("feature_type") not in ("address", "street"):
+        permitted = ("address", "street", "postcode", "place", "locality") if allow_area else ("address", "street")
+        if properties.get("feature_type") not in permitted:
             continue
         match = properties.get("match_code") or {}
         if match.get("confidence") in ("low", "very_low"):
@@ -85,14 +86,15 @@ def _mapbox(address, zipcode):
         coords = (feature.get("geometry") or {}).get("coordinates") or []
         if len(coords) >= 2:
             result = _point(coords[1], coords[0], "mapbox",
-                            properties.get("coordinates", {}).get("accuracy", "address"),
+                            (properties.get("coordinates") or {}).get(
+                                "accuracy", "area_approximate" if allow_area else "address"),
                             permanent)
             if result:
                 return result
     return None
 
 
-def _google(address, zipcode):
+def _google(address, zipcode, allow_area=False):
     key = os.getenv("GOOGLE_MAPS_API_KEY", "").strip()
     if not key:
         return None
@@ -107,7 +109,8 @@ def _google(address, zipcode):
     for match in payload.get("results", []):
         if match.get("partial_match"):
             continue
-        if not any(t in match.get("types", []) for t in ("street_address", "premise", "subpremise")):
+        types = ("street_address", "premise", "subpremise", "postal_code", "locality") if allow_area else ("street_address", "premise", "subpremise")
+        if not any(t in match.get("types", []) for t in types):
             continue
         postal = next((c.get("long_name", "") for c in match.get("address_components", [])
                        if "postal_code" in c.get("types", [])), "")
@@ -122,7 +125,7 @@ def _google(address, zipcode):
     return None
 
 
-def _census(address, zipcode):
+def _census(address, zipcode, allow_area=False):
     payload = _get_json(
         "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress",
         {"address": address, "benchmark": "Public_AR_Current", "format": "json"},
@@ -140,7 +143,7 @@ def _census(address, zipcode):
     return None
 
 
-def geocode(address, zipcode=""):
+def geocode(address, zipcode="", allow_area=False):
     """Resolve a complete US address; never silently substitute a ZIP centroid."""
     address = (address or "").strip()
     if not address or len(address) > 256:
@@ -154,7 +157,7 @@ def geocode(address, zipcode=""):
         if monotonic() < _DISABLED_UNTIL.get(name, 0):
             continue
         try:
-            result = lookup(address, zipcode)
+            result = lookup(address, zipcode, allow_area=allow_area)
         except (HTTPError, URLError, TimeoutError, OSError, ValueError, RuntimeError, KeyError):
             # Do not log the address, query URL, token, or raw response body.
             LOG.warning("Geocoding provider %s unavailable", name)
@@ -181,7 +184,7 @@ def geocode_intake(data):
     """Prefer user's optional search location; keep home geocoding independent."""
     home = geocode(home_address(data), data["zip_code"])
     preferred_text = (data.get("preferred_search_location") or "").strip()
-    preferred = geocode(preferred_text) if preferred_text else None
+    preferred = geocode(preferred_text, allow_area=True) if preferred_text else None
     return {
         "home": home,
         "preferred": preferred,
