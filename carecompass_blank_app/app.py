@@ -454,7 +454,7 @@ def api_set_my_doctor_search_location():
             "provider": result.provider,
         }, nearby=matches), 200, {"Cache-Control": "no-store"}
     except (database.DatabaseNotConfigured, psycopg.Error):
-        app.logger.error("Could not save preferred ZIP search.")
+        app.logger.error("Temporary ZIP directory lookup unavailable.")
         return jsonify(message="ZIP search temporarily unavailable."), 503
     except Exception as error:
         # Never expose patient location, query strings or credentials.
