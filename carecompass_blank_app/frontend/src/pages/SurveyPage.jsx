@@ -151,6 +151,7 @@ import {
           patientId: String(patientId),
           answers,
           recommendations: result.recommendations,
+          recoveryCode: result.recovery_code,
           clusterReport: result.cluster_report,
         });
         navigate("/results", { replace: true });
