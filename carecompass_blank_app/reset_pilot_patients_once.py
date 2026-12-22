@@ -1,4 +1,4 @@
-"""One-time destructive reset of four explicitly scoped *pilot patient* tables.
+"""One-time destructive reset of seven explicitly scoped *pilot patient* tables.
 
 DO NOT leave this command in the regular Docker startup. Runs in a single
 transaction with strict table/foreign-key guards. Research and doctors remain.
@@ -8,6 +8,7 @@ from psycopg import sql
 import database
 
 PATIENT_TABLES = (
+    "patient_specialist_recommendations",
     "patient_results_access",
     "patient_doctors",
     "recommendation_runs",
@@ -28,7 +29,7 @@ def reset():
             """, (list(PATIENT_TABLES),))
             present = {row[0] for row in cur.fetchall()}
             if present != set(PATIENT_TABLES):
-                raise RuntimeError("Patient reset aborted: expected exactly six existing tables")
+                raise RuntimeError("Patient reset aborted: expected exactly seven existing tables")
 
             cur.execute("""
                 SELECT conrelid::regclass::text, conname
@@ -40,7 +41,8 @@ def reset():
                     'public.patient_health_survey'::regclass,
                     'public.patient_results_access'::regclass,
                     'public.patient_doctors'::regclass,
-                    'public.recommendation_runs'::regclass
+                    'public.recommendation_runs'::regclass,
+                    'public.patient_specialist_recommendations'::regclass
                   ])
                   AND conrelid <> ALL(ARRAY[
                     'public.user_database_information'::regclass,
@@ -48,7 +50,8 @@ def reset():
                     'public.patient_health_survey'::regclass,
                     'public.patient_results_access'::regclass,
                     'public.patient_doctors'::regclass,
-                    'public.recommendation_runs'::regclass
+                    'public.recommendation_runs'::regclass,
+                    'public.patient_specialist_recommendations'::regclass
                   ])
             """)
             external = cur.fetchall()
