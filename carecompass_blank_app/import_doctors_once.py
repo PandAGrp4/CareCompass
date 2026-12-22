@@ -49,8 +49,8 @@ def main():
         if reader.fieldnames != EXPECTED_FIELDS:
             raise ValueError("Unexpected doctor CSV columns")
         data = list(reader)
-    if len(data) != 99:
-        raise ValueError(f"Expected 99 doctor records, got {len(data)}")
+    if len(data) != 197:
+        raise ValueError(f"Expected 197 doctor records, got {len(data)}")
 
     ids = [int(row["doctor_id"]) for row in data]
     if len(set(ids)) != len(ids):
