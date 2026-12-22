@@ -1,5 +1,6 @@
 import {
     useEffect,
+    useRef,
     useState,
   } from "react";
   
@@ -64,6 +65,9 @@ import {
       sessionStorage.getItem("carecompass_patient_id");
     const [error, setError] = useState("");
     const [saving, setSaving] = useState(false);
+    const [savedAnswers, setSavedAnswers] = useState(null);
+    const formRef = useRef(null);
+    const reviewExisting = new URLSearchParams(location.search).get("review") === "1";
   
     const [
       jointSymptoms,
@@ -77,9 +81,38 @@ import {
       window.scrollTo({ top: 0, behavior: "auto" });
     }, [step]);
 
+    useEffect(() => {
+      if (!reviewExisting) return;
+      const controller = new AbortController();
+      fetch("/api/my/survey", {
+        credentials: "same-origin", cache: "no-store", signal: controller.signal,
+      }).then(async response => {
+        if (!response.ok) return null; // A first-time survey has no saved answers.
+        return response.json();
+      }).then(data => {
+        if (data?.answers) {
+          setSavedAnswers(data.answers);
+          setJointSymptoms(data.answers.joint_symptom_screen || "");
+        }
+      }).catch(() => {});
+      return () => controller.abort();
+    }, [reviewExisting]);
+
+    useEffect(() => {
+      if (!savedAnswers || !formRef.current) return;
+      // Conditional ankle/toe questions mount only after jointSymptoms is restored.
+      const form = formRef.current;
+      for (const [key, value] of Object.entries(savedAnswers)) {
+        const input = form.elements.namedItem(key);
+        if (!input || value === null || value === undefined || key === "joint_symptom_screen") continue;
+        if (input.type === "checkbox") input.checked = value === "Yes";
+        else input.value = String(value);
+      }
+    }, [savedAnswers, jointSymptoms]);
+
     function goBack() {
       if (step === 0) {
-        navigate("/intake", { state: { resumeIntake: true } });
+        navigate(reviewExisting ? "/intake/review" : "/intake", { state: { resumeIntake: !reviewExisting } });
         return;
       }
 
@@ -220,6 +253,7 @@ import {
   
   
         <form
+          ref={formRef}
           className="intake-form"
           noValidate
           onSubmit={handleSubmit}
